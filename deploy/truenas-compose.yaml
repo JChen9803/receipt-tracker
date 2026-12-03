@@ -1,17 +1,18 @@
-# TrueNAS SCALE 24.10+: Apps > Discover Apps > ⋮ > Install via YAML, then paste this file.
-# Before installing, replace POOL with your pool's name (see deploy/TRUENAS.md).
+# For Dockge (+ Compose) or TrueNAS SCALE 24.10+ (Apps > Discover Apps > ⋮ > Install via YAML).
+# Replace <PC_IP> and <POOL> first; see deploy/TRUENAS.md.
 services:
   receipt-tracker:
     image: ghcr.io/jchen9803/receipt-tracker:latest
+    container_name: receipt-tracker
     pull_policy: always
     restart: unless-stopped
     user: "568:568" # TrueNAS's built-in "apps" user, which owns the folders below
     ports:
       - "5000:5000"
     environment:
-      # Ollama on the gaming PC. When the PC is off, receipts are read with OCR instead.
-      OLLAMA_HOST: http://192.168.0.10:11434
+      # Ollama on the GPU PC. When the PC is off, receipts are read with OCR instead.
+      OLLAMA_HOST: http://<PC_IP>:11434
       OLLAMA_MODEL: bonsai-2:9b
     volumes:
-      - /mnt/POOL/apps/receipt-tracker/data:/app/data
-      - /mnt/POOL/apps/receipt-tracker/uploads:/app/uploads
+      - /mnt/<POOL>/apps/receipt-tracker/data:/app/data
+      - /mnt/<POOL>/apps/receipt-tracker/uploads:/app/uploads
