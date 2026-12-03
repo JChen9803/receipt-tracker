@@ -51,6 +51,10 @@ export function createApp(config: AppConfig) {
     res.json(status);
   });
 
+  app.get("/api/receipts/count", (_req, res) => {
+    res.json(db.countReceipts());
+  });
+
   app.get("/api/receipts/:id", (req, res) => {
     const receipt = db.getReceipt(Number(req.params.id));
     if (!receipt) return void res.status(404).json({ error: "Receipt not found." });

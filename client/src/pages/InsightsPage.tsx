@@ -3,7 +3,7 @@ import type { SummaryRow } from "../../../shared/types.ts";
 import { api } from "../api.ts";
 import { useApp } from "../appState.tsx";
 import { MonthlyBars, RankedBars } from "../components/Charts.tsx";
-import { addMonths, currentMonth, money, monthName, monthRange } from "../format.ts";
+import { addMonths, currentMonth, money, monthRange, monthlySeries } from "../format.ts";
 import { useAsync } from "../useAsync.ts";
 
 const RANGES = [
@@ -30,12 +30,7 @@ export default function InsightsPage() {
     const [byMonth, categories, merchants] = await Promise.all([
       api.summary("month", span), api.summary("category", span), api.summary("merchant", span),
     ]);
-    const totals = new Map(byMonth.map((r) => [r.label, r.total]));
-    const trend = Array.from({ length: range.months }, (_, i) => {
-      const m = addMonths(startMonth, i);
-      return { label: m, short: monthName(m, "short"), total: totals.get(m) ?? 0 };
-    });
-    return { trend, categories, merchants };
+    return { trend: monthlySeries(startMonth, range.months, byMonth), categories, merchants };
   }, [range.key, version]);
 
   const total = data?.trend.reduce((s, m) => s + m.total, 0) ?? 0;

@@ -1,6 +1,6 @@
 /** Typed wrappers around the JSON API in server/app.ts. */
 import type {
-  ApiError, ParserStatus, Receipt, ReceiptQuery, ReceiptUpdate, SummaryGroup, SummaryRow, UploadResult,
+  ApiError, ParserStatus, Receipt, ReceiptCounts, ReceiptQuery, ReceiptUpdate, SummaryGroup, SummaryRow, UploadResult,
 } from "../../shared/types.ts";
 
 export class ApiRequestError extends Error {
@@ -17,7 +17,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export interface DateRange { start?: string; end?: string }
+interface DateRange { start?: string; end?: string }
 
 function query(params: Record<string, string | number | null | undefined>): string {
   const qs = new URLSearchParams();
@@ -29,6 +29,7 @@ function query(params: Record<string, string | number | null | undefined>): stri
 export const api = {
   listReceipts: (filters: ReceiptQuery = {}) => request<Receipt[]>(`/api/receipts${query({ ...filters })}`),
   status: () => request<ParserStatus>("/api/status"),
+  counts: () => request<ReceiptCounts>("/api/receipts/count"),
   getReceipt: (id: number) => request<Receipt>(`/api/receipts/${id}`),
   summary: (group: SummaryGroup, range: DateRange = {}) =>
     request<SummaryRow[]>(`/api/summary${query({ group, ...range })}`),

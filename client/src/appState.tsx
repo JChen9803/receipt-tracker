@@ -68,7 +68,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, [refreshStatus]);
 
   useEffect(() => {
-    api.listReceipts({ status: "needs_review" }).then((r) => setReviewCount(r.length)).catch(() => {});
+    api.counts().then((c) => setReviewCount(c.needs_review)).catch(() => {});
   }, [version]);
 
   const upload = useCallback(async (files: File[]) => {

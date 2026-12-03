@@ -30,7 +30,7 @@ function toNumber(m: RegExpExecArray): number {
 }
 
 /** Grayscale + autocontrast + upscale small images: helps with faded thermal paper. */
-export async function preprocess(path: string): Promise<Buffer> {
+async function preprocess(path: string): Promise<Buffer> {
   const img = sharp(path).rotate(); // apply EXIF orientation
   const { width = 0 } = await img.metadata();
   let pipeline = img.grayscale().normalise();
@@ -133,7 +133,7 @@ export function extractItems(lines: string[]): LineItem[] {
   return items;
 }
 
-export function parseText(text: string): ParsedReceipt {
+function parseText(text: string): ParsedReceipt {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   return {
     merchant: extractMerchant(lines),

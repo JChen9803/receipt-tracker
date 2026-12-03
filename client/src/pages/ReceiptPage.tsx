@@ -140,16 +140,16 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
           )}
 
           <form id="receipt-form" className="fields" onSubmit={onSave}>
-            <Field label="Merchant" check={needsCheck("merchant")} missing={isMissing("merchant")}>
+            <Field id="f-merchant" label="Merchant" check={needsCheck("merchant")} missing={isMissing("merchant")}>
               <input id="f-merchant" value={values.merchant} onChange={(e) => set("merchant")(e.target.value)} autoComplete="off" />
             </Field>
-            <Field label="Date" check={needsCheck("date")} missing={isMissing("date")}>
+            <Field id="f-date" label="Date" check={needsCheck("date")} missing={isMissing("date")}>
               <input id="f-date" type="date" value={values.date} onChange={(e) => set("date")(e.target.value)} />
             </Field>
-            <Field label={`Total (${r.currency})`} check={needsCheck("total")} missing={isMissing("total")}>
+            <Field id="f-total" label={`Total (${r.currency})`} check={needsCheck("total")} missing={isMissing("total")}>
               <input id="f-total" inputMode="decimal" value={values.total} onChange={(e) => set("total")(e.target.value)} autoComplete="off" />
             </Field>
-            <Field label="Category" check={needsCheck("category")}>
+            <Field id="f-category" label="Category" check={needsCheck("category")}>
               <span className="dot" style={{ background: categoryColor(values.category) }} aria-hidden="true" />
               <select id="f-category" value={values.category} onChange={(e) => set("category")(e.target.value)}>
                 {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
@@ -189,8 +189,7 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
   );
 }
 
-function Field({ label, check, missing, children }: { label: string; check: boolean; missing?: boolean; children: ReactNode }) {
-  const id = `f-${label.split(" ")[0].toLowerCase()}`;
+function Field({ id, label, check, missing, children }: { id: string; label: string; check: boolean; missing?: boolean; children: ReactNode }) {
   return (
     <div className="field">
       <div className="field-label">

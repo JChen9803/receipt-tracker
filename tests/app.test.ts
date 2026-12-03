@@ -202,6 +202,18 @@ describe("search, filters, flags and status", () => {
     await server.close();
   });
 
+  it("counts receipts by status", async () => {
+    const server = await appWith([{ merchant: "A", total: 1 }, { merchant: "B", total: 2 }]);
+    expect((await request(server.app).get("/api/receipts/count").expect(200)).body)
+      .toEqual({ total: 0, needs_review: 0, confirmed: 0 });
+    await send(server.app, "a");
+    await send(server.app, "b");
+    await request(server.app).patch("/api/receipts/1").send({ merchant: "A", total: "1" });
+    expect((await request(server.app).get("/api/receipts/count").expect(200)).body)
+      .toEqual({ total: 2, needs_review: 1, confirmed: 1 });
+    await server.close();
+  });
+
   it("stores the parser's flags and clears them on confirm", async () => {
     const server = await appWith([{ merchant: "Deli", total: 5, flags: ["date", "total"] }]);
     const { body } = await send(server.app, "x");

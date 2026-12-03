@@ -21,7 +21,7 @@ function localDay(iso: string): Date {
   return new Date(y, m - 1, d);
 }
 
-export function todayIso(): string {
+function todayIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
@@ -81,4 +81,14 @@ export function initials(name: string | null): string {
 export function percentChange(now: number, before: number): number | null {
   if (!before) return null;
   return Math.round(((now - before) / before) * 100);
+}
+
+/** One bar per month for the charts, oldest first, with $0 for months without receipts.
+ * `totals` is the API's month summary (label "YYYY-MM"). */
+export function monthlySeries(first: string, count: number, totals: { label: string; total: number }[]) {
+  const byMonth = new Map(totals.map((r) => [r.label, r.total]));
+  return Array.from({ length: count }, (_, i) => {
+    const m = addMonths(first, i);
+    return { label: m, short: monthName(m, "short"), total: byMonth.get(m) ?? 0 };
+  });
 }

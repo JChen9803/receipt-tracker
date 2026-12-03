@@ -1,7 +1,7 @@
 import type { Category } from "../../shared/types.ts";
 
 /** One color per category, used for dots and bars. Mid-tone, so they read in light and dark mode. */
-export const CATEGORY_COLORS: Record<Category, string> = {
+const CATEGORY_COLORS: Record<Category, string> = {
   Groceries: "#1D9E75",
   Dining: "#D85A30",
   Transport: "#378ADD",

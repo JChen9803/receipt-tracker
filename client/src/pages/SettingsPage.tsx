@@ -5,8 +5,7 @@ import { useAsync } from "../useAsync.ts";
 
 export default function SettingsPage() {
   const { status, refreshStatus, version } = useApp();
-  const { data: all } = useAsync(() => api.listReceipts(), [version]);
-  const confirmed = all?.filter((r) => r.status === "confirmed").length ?? 0;
+  const { data: counts } = useAsync(() => api.counts(), [version]);
 
   return (
     <>
@@ -36,7 +35,7 @@ export default function SettingsPage() {
         <section className="card">
           <div className="card-head"><h2>Your data</h2></div>
           <dl className="kv">
-            <dt>Receipts</dt><dd>{all ? `${all.length} (${confirmed} confirmed)` : "–"}</dd>
+            <dt>Receipts</dt><dd>{counts ? `${counts.total} (${counts.confirmed} confirmed)` : "–"}</dd>
             <dt>Database</dt><dd><code>data/receipts.db</code></dd>
             <dt>Images</dt><dd><code>uploads/</code></dd>
           </dl>
