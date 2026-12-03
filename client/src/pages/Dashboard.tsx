@@ -9,23 +9,26 @@ import { AddReceiptButtons } from "../components/AddReceipt.tsx";
 import { MonthlyBars, RankedBars } from "../components/Charts.tsx";
 import { ReceiptRows } from "../components/ReceiptRows.tsx";
 import {
-  addMonths, currentMonth, isMonth, money, monthName, monthRange, percentChange,
+  addMonths, currentMonth, isMonth, money, monthName, monthRange, monthlySeries, percentChange,
 } from "../format.ts";
 import { useAsync } from "../useAsync.ts";
 
+interface MonthTotals { spent: number; count: number; average: number }
+
 interface DashboardData {
-  month: Receipt[];
-  previous: Receipt[];
+  current: MonthTotals;
+  previous: MonthTotals;
   trend: { label: string; short: string; total: number }[];
   categories: SummaryRow[];
   recent: Receipt[];
 }
 
-const spentOf = (receipts: Receipt[]) => receipts.reduce((sum, r) => sum + (r.total ?? 0), 0);
-const averageOf = (receipts: Receipt[]) => {
-  const totals = receipts.flatMap((r) => (r.total === null ? [] : [r.total]));
-  return totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : 0;
-};
+/** Spending for one month, from the month summary (receipts with a date and total). */
+function totalsFor(rows: SummaryRow[], month: string): MonthTotals {
+  const row = rows.find((r) => r.label === month);
+  const spent = row?.total ?? 0, count = row?.count ?? 0;
+  return { spent, count, average: count ? spent / count : 0 };
+}
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -37,27 +40,26 @@ export default function Dashboard() {
 
   const { data, error } = useAsync<DashboardData>(async () => {
     const trendStart = monthRange(addMonths(month, -5)).start;
-    const [inMonth, inPrevious, byMonth, categories, recent] = await Promise.all([
-      api.listReceipts(monthRange(month)),
-      api.listReceipts(monthRange(prevMonth)),
+    const [byMonth, categories, recent] = await Promise.all([
       api.summary("month", { start: trendStart, end: monthRange(month).end }),
       api.summary("category", monthRange(month)),
       api.listReceipts({ limit: 5 }),
     ]);
-    const totals = new Map(byMonth.map((r) => [r.label, r.total]));
-    const trend = Array.from({ length: 6 }, (_, i) => {
-      const m = addMonths(month, i - 5);
-      return { label: m, short: monthName(m, "short"), total: totals.get(m) ?? 0 };
-    });
-    return { month: inMonth, previous: inPrevious, trend, categories, recent };
+    return {
+      current: totalsFor(byMonth, month),
+      previous: totalsFor(byMonth, prevMonth),
+      trend: monthlySeries(addMonths(month, -5), 6, byMonth),
+      categories,
+      recent,
+    };
   }, [month, version]);
 
   const setMonth = (m: string) => setParams(m === thisMonth ? {} : { month: m });
-  const spent = data ? spentOf(data.month) : 0;
-  const prevSpent = data ? spentOf(data.previous) : 0;
-  const average = data ? averageOf(data.month) : 0;
+  const spent = data?.current.spent ?? 0;
+  const prevSpent = data?.previous.spent ?? 0;
+  const average = data?.current.average ?? 0;
   const spentChange = percentChange(spent, prevSpent);
-  const avgChange = data ? percentChange(average, averageOf(data.previous)) : null;
+  const avgChange = data ? percentChange(average, data.previous.average) : null;
   const prevName = monthName(prevMonth, "short");
 
   const monthSwitch = (
@@ -100,7 +102,7 @@ export default function Dashboard() {
             </div>
             <div className="stat">
               <div className="label">Receipts</div>
-              <div className="value num">{data?.month.length ?? "–"}</div>
+              <div className="value num">{data?.current.count ?? "–"}</div>
               <div className="delta">in {monthName(month, "short")}</div>
             </div>
             <div className="stat">
@@ -144,7 +146,7 @@ export default function Dashboard() {
             <p className="muted">
               {prevSpent > 0
                 ? `${money(Math.abs(spent - prevSpent))} ${spent >= prevSpent ? "more" : "less"} than ${monthName(prevMonth, "short")}`
-                : `${data?.month.length ?? 0} receipts`}
+                : `${data?.current.count ?? 0} receipts`}
             </p>
           </div>
 

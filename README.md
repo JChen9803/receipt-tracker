@@ -42,7 +42,7 @@ Receipts live only in the two volumes, never in the image. To run it on a home s
 | Variable | Default | What it does |
 |---|---|---|
 | `PORT` | `5000` | Port for the app |
-| `RECEIPT_PARSER` | `auto` | `auto` = local model, OCR if that fails. Or `ollama`, `ocr`, `llm` (Claude API stub) |
+| `RECEIPT_PARSER` | `auto` | `auto` = local model, OCR if that fails. Or `ollama` (model only) or `ocr` (OCR only) |
 | `OLLAMA_HOST` | `http://127.0.0.1:11434` | Where Ollama runs. Point it at another PC or a server on your network |
 | `OLLAMA_MODEL` | `bonsai-2:9b` | Any Ollama vision model. `lfm3-vl:2b` is smaller and faster but missed some dates in testing |
 | `OLLAMA_TIMEOUT_MS` | `180000` | How long to wait for one receipt. The first one after Ollama starts also loads the model |
@@ -59,7 +59,7 @@ upload -> parser (image -> structured data) -> categorizer -> SQLite -> review s
 |---|---|---|
 | JSON API | `server/app.ts` | Express 5. `GET/POST /api/receipts`, `GET/PATCH/DELETE /api/receipts/:id`, `/api/summary?group=month|category|merchant` |
 | Storage | `server/db.ts` | SQLite via `node:sqlite` |
-| Parsers | `server/parsers/` | `ollama` (local vision model, JSON schema output, default with OCR fallback), `ocr` (tesseract.js + regex), `llm` (Claude API stub) |
+| Parsers | `server/parsers/` | `ollama` (local vision model, JSON schema output, default with OCR fallback), `ocr` (tesseract.js + regex) |
 | Categorization | `server/categorize.ts` | Learned merchant rules, then keywords in the merchant name, then the model's guess, then keywords in the receipt text |
 | Frontend | `client/src/` | React + React Router + Chart.js. `api.ts` is the typed API client |
 | Shared types | `shared/types.ts` | `Receipt`, `SummaryRow`, `CATEGORIES`, used by both sides |
@@ -70,7 +70,6 @@ upload -> parser (image -> structured data) -> categorizer -> SQLite -> review s
 
 ## Next steps
 
-- [ ] Implement `server/parsers/llm.ts` (vision LLM with a JSON schema) and set `RECEIPT_PARSER=llm`
 - [ ] Evaluation script: run both parsers on labeled receipts (SROIE / CORD datasets) and report field-level accuracy
 - [ ] Login so each user only sees their own receipts
 - [ ] Budgets per category, CSV export, natural-language questions over the analytics endpoints

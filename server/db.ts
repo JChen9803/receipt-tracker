@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import {
   type Category, isReviewField, type LineItem, type Receipt, type ReceiptQuery, type ReceiptStatus,
-  type ReviewField, type SummaryGroup, type SummaryRow,
+  type ReceiptCounts, type ReviewField, type SummaryGroup, type SummaryRow,
 } from "../shared/types.ts";
 
 const SCHEMA = `
@@ -130,6 +130,16 @@ export class ReceiptDb {
     sql += " ORDER BY COALESCE(date, created_at) DESC, id DESC";
     if (query.limit && query.limit > 0) { sql += " LIMIT ?"; args.push(Math.floor(query.limit)); }
     return (this.db.prepare(sql).all(...args) as Row[]).map(toReceipt);
+  }
+
+  countReceipts(): ReceiptCounts {
+    const row = this.db.prepare(
+      `SELECT COUNT(*) AS total,
+              COALESCE(SUM(status = 'needs_review'), 0) AS needs_review,
+              COALESCE(SUM(status = 'confirmed'), 0) AS confirmed
+       FROM receipts`,
+    ).get() as Row;
+    return { total: Number(row.total), needs_review: Number(row.needs_review), confirmed: Number(row.confirmed) };
   }
 
   updateReceipt(id: number, fields: ReceiptFields): void {

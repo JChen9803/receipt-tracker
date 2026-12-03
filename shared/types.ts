@@ -95,3 +95,10 @@ export interface ApiError {
   /** For duplicate uploads: the id of the receipt that already exists. */
   id?: number;
 }
+
+/** How many receipts there are, by status (GET /api/receipts/count). */
+export interface ReceiptCounts {
+  total: number;
+  needs_review: number;
+  confirmed: number;
+}

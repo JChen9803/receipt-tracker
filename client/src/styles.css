@@ -76,7 +76,6 @@ input, select, button, textarea { font: inherit; color: inherit; }
 .main { min-width: 0; width: 100%; max-width: 1440px; margin: 0 auto; padding: 24px 40px 48px; }
 .page-head { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; min-height: 40px; }
 .page-head .spacer { flex: 1; }
-.back-link { display: inline-flex; align-items: center; gap: 4px; color: var(--text-2); font-size: 13px; }
 
 .tabbar { display: none; }
 
