@@ -1,0 +1,157 @@
+/** Receipt Tracker API: upload a receipt photo, parse it, categorize it, see analytics. */
+import { createHash, randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { unlink, writeFile } from "node:fs/promises";
+import { basename, extname, join } from "node:path";
+import express, { type ErrorRequestHandler, type Request } from "express";
+import multer from "multer";
+import { isCategory, type ParserStatus, type ReceiptQuery, type ReceiptUpdate, type UploadResult } from "../shared/types.ts";
+import { categorize, rememberCorrection } from "./categorize.ts";
+import { isSummaryGroup, ReceiptDb } from "./db.ts";
+import { getParser, type ParsedReceipt, type ReceiptParser } from "./parsers/index.ts";
+import { isValidDate, parseMoney } from "./validate.ts";
+
+export const ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"]);
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB upload cap
+
+export interface AppConfig {
+  dbPath: string;
+  uploadDir: string;
+  parser?: ReceiptParser;
+}
+
+export function createApp(config: AppConfig) {
+  mkdirSync(config.uploadDir, { recursive: true });
+  const db = new ReceiptDb(config.dbPath);
+  const parser = config.parser ?? getParser();
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
+
+  const app = express();
+  app.disable("x-powered-by");
+  app.use(express.json({ limit: "100kb" }));
+
+  // ---------- receipts ----------
+  app.get("/api/receipts", (req, res) => {
+    const { start, end } = dateArgs(req);
+    const { q, status, category, limit } = req.query;
+    const query: ReceiptQuery = {
+      start,
+      end,
+      q: typeof q === "string" ? q.slice(0, 100) : null,
+      status: status === "needs_review" || status === "confirmed" ? status : null,
+      category: isCategory(category) ? category : null,
+      limit: typeof limit === "string" && /^\d+$/.test(limit) ? Math.min(Number(limit), 500) : null,
+    };
+    res.json(db.listReceipts(query));
+  });
+
+  app.get("/api/status", async (_req, res) => {
+    const status: ParserStatus = (await parser.status?.().catch(() => undefined)) ??
+      { parser: parser.name, state: "ready", label: "Ready", detail: `Receipts are read by the ${parser.name} parser.` };
+    res.json(status);
+  });
+
+  app.get("/api/receipts/:id", (req, res) => {
+    const receipt = db.getReceipt(Number(req.params.id));
+    if (!receipt) return void res.status(404).json({ error: "Receipt not found." });
+    res.json(receipt);
+  });
+
+  app.post("/api/receipts", upload.single("receipt"), async (req, res) => {
+    const file = req.file;
+    if (!file || !file.originalname) {
+      return void res.status(400).json({ error: "Choose a receipt image first." });
+    }
+    const ext = extname(file.originalname).toLowerCase();
+    if (!ALLOWED_EXT.has(ext)) {
+      return void res.status(400).json({ error: `Unsupported file type '${ext}'. Use JPG, PNG, or WebP.` });
+    }
+
+    const imageHash = createHash("sha256").update(file.buffer).digest("hex");
+    const dup = db.findByHash(imageHash);
+    if (dup) return void res.status(409).json({ error: "That receipt was already uploaded.", id: dup.id });
+
+    const filename = `${randomUUID().replace(/-/g, "")}${ext}`; // never trust the client's filename
+    const path = join(config.uploadDir, filename);
+    await writeFile(path, file.buffer);
+
+    let parsed: Partial<ParsedReceipt> = { raw_text: "", items: [] };
+    let warning: string | undefined;
+    try {
+      parsed = await parser.parse(path);
+      warning = parsed.warning;
+    } catch (err) { // a parse failure shouldn't lose the upload
+      console.error("parse failed", err);
+      const kind = err instanceof Error ? err.constructor.name : "Error";
+      warning = `Couldn't read that receipt automatically (${kind}). Fill in the details manually.`;
+    }
+
+    const category = categorize(db, parsed.merchant, parsed.raw_text, parsed.category);
+    const id = db.insertReceipt({
+      ...parsed, category, image_path: filename, image_hash: imageHash, status: "needs_review",
+    });
+    const body: UploadResult = { receipt: db.getReceipt(id)!, warning };
+    res.status(201).json(body);
+  });
+
+  app.patch("/api/receipts/:id", (req, res) => {
+    const id = Number(req.params.id);
+    const receipt = db.getReceipt(id);
+    if (!receipt) return void res.status(404).json({ error: "Receipt not found." });
+
+    const body = (req.body ?? {}) as Partial<ReceiptUpdate>;
+    const category = isCategory(body.category) ? body.category : "Other";
+    const total = parseMoney(body.total);
+    if (total.error) return void res.status(400).json({ error: total.error });
+    const date = String(body.date ?? "").trim() || null;
+    if (date && !isValidDate(date)) return void res.status(400).json({ error: "Date must look like YYYY-MM-DD." });
+    const merchant = String(body.merchant ?? "").trim() || null;
+
+    db.updateReceipt(id, { merchant, date, total: total.value, category, status: "confirmed", flags: [] });
+    if (category !== receipt.category) rememberCorrection(db, merchant, category); // learn from the correction
+    res.json(db.getReceipt(id));
+  });
+
+  app.delete("/api/receipts/:id", async (req, res) => {
+    const image = db.deleteReceipt(Number(req.params.id));
+    if (image) await unlink(join(config.uploadDir, basename(image))).catch(() => {});
+    res.status(204).end();
+  });
+
+  // ---------- analytics ----------
+  app.get("/api/summary", (req, res) => {
+    const group = req.query.group ?? "month";
+    if (!isSummaryGroup(group)) return void res.status(400).json({ error: `unsupported group_by: ${String(group)}` });
+    const { start, end } = dateArgs(req);
+    res.json(db.summarize(group, start, end));
+  });
+
+  app.use("/api", (_req, res) => void res.status(404).json({ error: "Not found." }));
+
+  // Receipt images. dotfiles are refused and paths can't escape the folder.
+  app.use("/uploads", express.static(config.uploadDir, { fallthrough: false, index: false }));
+
+  const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      return void res.status(413).json({ error: "That file is too big. The limit is 10 MB." });
+    }
+    const status = typeof err?.status === "number" ? err.status : 500;
+    if (status >= 500) console.error(err);
+    res.status(status).json({ error: status >= 500 ? "Something went wrong." : String(err.message ?? "Bad request.") });
+  };
+
+  app.use(onError);
+
+  return {
+    app,
+    async close() {
+      await parser.close?.();
+      db.close();
+    },
+  };
+}
+
+function dateArgs(req: Request): { start: string | null; end: string | null } {
+  const pick = (v: unknown) => (typeof v === "string" && isValidDate(v) ? v : null);
+  return { start: pick(req.query.start), end: pick(req.query.end) };
+}

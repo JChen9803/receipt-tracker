@@ -1,0 +1,22 @@
+node_modules/
+client/dist/
+.env
+uploads/*
+!uploads/.gitkeep
+data/*
+!data/.gitkeep
+
+# Belt and braces: never commit receipt data, wherever it ends up
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.env.*
+!.env.example
+
+# Local tooling and OS files
+.claude/settings.local.json
+*.log
+coverage/
+.DS_Store
+Thumbs.db

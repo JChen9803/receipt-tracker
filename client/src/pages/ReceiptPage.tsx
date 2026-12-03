@@ -1,0 +1,204 @@
+import { IconAlertTriangle, IconChevronLeft, IconTrash } from "@tabler/icons-react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { CATEGORIES, type Receipt, type ReviewField } from "../../../shared/types.ts";
+import { api, ApiRequestError } from "../api.ts";
+import { useApp } from "../appState.tsx";
+import { categoryColor } from "../categories.ts";
+import { useFlash } from "../flash.tsx";
+import { longDate, money } from "../format.ts";
+import NotFound from "./NotFound.tsx";
+
+type State = { kind: "loading" } | { kind: "missing" } | { kind: "error"; message: string } | { kind: "ready"; receipt: Receipt };
+
+export default function ReceiptPage() {
+  const id = Number(useParams().id);
+  const [state, setState] = useState<State>({ kind: "loading" });
+
+  useEffect(() => {
+    let cancelled = false;
+    setState({ kind: "loading" });
+    if (!Number.isInteger(id)) {
+      setState({ kind: "missing" });
+      return;
+    }
+    api.getReceipt(id)
+      .then((receipt) => !cancelled && setState({ kind: "ready", receipt }))
+      .catch((err: Error) => {
+        if (cancelled) return;
+        setState(err instanceof ApiRequestError && err.status === 404
+          ? { kind: "missing" }
+          : { kind: "error", message: err.message });
+      });
+    return () => { cancelled = true; };
+  }, [id]);
+
+  switch (state.kind) {
+    case "loading": return <p className="muted">Loading…</p>;
+    case "missing": return <NotFound what="receipt" />;
+    case "error": return <div className="flash error" role="alert">Couldn't load this receipt: {state.message}</div>;
+    case "ready": return <ReceiptView key={state.receipt.id} receipt={state.receipt} />;
+  }
+}
+
+const ITEMS_PREVIEW = 3;
+
+/** Back to wherever you came from, or the dashboard if this page was opened directly. */
+const canGoBack = () => ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
+
+function ReceiptView({ receipt: r }: { receipt: Receipt }) {
+  const navigate = useNavigate();
+  const { flash, clear } = useFlash();
+  const { changed } = useApp();
+  const [saving, setSaving] = useState(false);
+  const [showAllItems, setShowAllItems] = useState(false);
+  const [values, setValues] = useState({
+    merchant: r.merchant ?? "",
+    date: r.date ?? "",
+    total: r.total === null ? "" : r.total.toFixed(2),
+    category: r.category,
+  });
+  // A field stops asking to be checked once you've touched it.
+  const [touched, setTouched] = useState<Set<ReviewField>>(new Set());
+  const confirmed = r.status === "confirmed";
+  const image = r.image_path ? `/uploads/${encodeURIComponent(r.image_path)}` : null;
+
+  const set = (field: ReviewField) => (value: string) => {
+    setValues((v) => ({ ...v, [field]: value }));
+    setTouched((t) => new Set(t).add(field));
+  };
+  const needsCheck = (field: ReviewField) => !confirmed && r.flags.includes(field) && !touched.has(field);
+  const isMissing = (field: ReviewField) => !values[field].trim();
+  const checkCount = (["merchant", "date", "total"] as const).filter((f) => needsCheck(f) || isMissing(f)).length
+    + (needsCheck("category") ? 1 : 0);
+
+  async function onSave(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    clear();
+    setSaving(true);
+    try {
+      await api.update(r.id, values);
+      changed();
+      flash("ok", confirmed ? "Saved." : "Receipt confirmed.");
+      if (canGoBack()) navigate(-1); else navigate("/");
+    } catch (err) {
+      flash("error", err instanceof Error ? err.message : "Couldn't save.");
+      setSaving(false);
+    }
+  }
+
+  async function onDelete() {
+    if (!window.confirm("Delete this receipt and its photo? This can't be undone.")) return;
+    clear();
+    try {
+      await api.remove(r.id);
+      changed();
+      flash("ok", "Receipt deleted.");
+      navigate("/receipts", { replace: true });
+    } catch (err) {
+      flash("error", err instanceof Error ? err.message : "Couldn't delete.");
+    }
+  }
+
+  const visibleItems = showAllItems ? r.items : r.items.slice(0, ITEMS_PREVIEW);
+
+  return (
+    <>
+      <div className="page-head">
+        <button type="button" className="icon-btn plain" aria-label="Back" onClick={() => (canGoBack() ? navigate(-1) : navigate("/"))}>
+          <IconChevronLeft size={18} />
+        </button>
+        <h1>{confirmed ? "Receipt" : "Review receipt"}</h1>
+        <span className={`status-chip ${r.status}`}>{confirmed ? "Confirmed" : "Needs review"}</span>
+        <span className="spacer" />
+        <button type="button" className="icon-btn plain" aria-label="Delete receipt" title="Delete receipt" onClick={onDelete}>
+          <IconTrash size={17} />
+        </button>
+      </div>
+
+      <div className="review">
+        <div className="receipt-image">
+          {image ? <a href={image} target="_blank" rel="noreferrer"><img src={image} alt="Receipt photo" /></a>
+                 : <p className="empty">No photo.</p>}
+        </div>
+
+        <section className="card">
+          <div className="summary">
+            {image && <a className="thumb" href={image} target="_blank" rel="noreferrer"><img src={image} alt="Receipt photo, tap to enlarge" /></a>}
+            <div style={{ minWidth: 0 }}>
+              <div className="row-title">{values.merchant || "Unknown merchant"}</div>
+              <div className="summary-total num">{values.total && Number.isFinite(Number(values.total)) ? money(Number(values.total), r.currency) : "–"}</div>
+              <div className="faint">{values.date ? longDate(values.date) : "No date"}</div>
+            </div>
+          </div>
+
+          {!confirmed && checkCount > 0 && (
+            <p className="muted" style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 14 }}>
+              <IconAlertTriangle size={15} style={{ color: "var(--warn)" }} aria-hidden="true" />
+              {checkCount === 1 ? "1 field needs a look" : `${checkCount} fields need a look`} before you confirm.
+            </p>
+          )}
+
+          <form id="receipt-form" className="fields" onSubmit={onSave}>
+            <Field label="Merchant" check={needsCheck("merchant")} missing={isMissing("merchant")}>
+              <input id="f-merchant" value={values.merchant} onChange={(e) => set("merchant")(e.target.value)} autoComplete="off" />
+            </Field>
+            <Field label="Date" check={needsCheck("date")} missing={isMissing("date")}>
+              <input id="f-date" type="date" value={values.date} onChange={(e) => set("date")(e.target.value)} />
+            </Field>
+            <Field label={`Total (${r.currency})`} check={needsCheck("total")} missing={isMissing("total")}>
+              <input id="f-total" inputMode="decimal" value={values.total} onChange={(e) => set("total")(e.target.value)} autoComplete="off" />
+            </Field>
+            <Field label="Category" check={needsCheck("category")}>
+              <span className="dot" style={{ background: categoryColor(values.category) }} aria-hidden="true" />
+              <select id="f-category" value={values.category} onChange={(e) => set("category")(e.target.value)}>
+                {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </Field>
+          </form>
+
+          {r.items.length > 0 && (
+            <div style={{ marginTop: 18 }}>
+              <div className="field-label"><span>Items</span><span>{r.items.length}</span></div>
+              <div className="items-list">
+                {visibleItems.map((it, i) => (
+                  <div className="item" key={i}><span>{it.name}</span><span className="num">{money(it.price, r.currency)}</span></div>
+                ))}
+              </div>
+              {r.items.length > ITEMS_PREVIEW && (
+                <button type="button" className="link-btn" onClick={() => setShowAllItems((s) => !s)} aria-expanded={showAllItems}>
+                  {showAllItems ? "Show fewer" : `${r.items.length - ITEMS_PREVIEW} more`}
+                </button>
+              )}
+            </div>
+          )}
+
+          <details className="raw">
+            <summary>Raw parser output</summary>
+            <pre>{r.raw_text || "(nothing extracted)"}</pre>
+          </details>
+
+          <div className="confirm-bar">
+            <button type="submit" form="receipt-form" className="btn primary large" style={{ width: "100%" }} disabled={saving}>
+              {saving ? "Saving…" : confirmed ? "Save changes" : "Confirm receipt"}
+            </button>
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function Field({ label, check, missing, children }: { label: string; check: boolean; missing?: boolean; children: ReactNode }) {
+  const id = `f-${label.split(" ")[0].toLowerCase()}`;
+  return (
+    <div className="field">
+      <div className="field-label">
+        <label htmlFor={id}>{label}</label>
+        {check ? <span className="field-note check"><IconAlertTriangle size={12} aria-hidden="true" />Check</span>
+          : missing ? <span className="field-note missing">Missing</span> : null}
+      </div>
+      <div className={`input-wrap${check ? " check" : ""}`}>{children}</div>
+    </div>
+  );
+}

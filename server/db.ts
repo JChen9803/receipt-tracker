@@ -1,0 +1,209 @@
+/** SQLite storage layer, using Node's built-in node:sqlite (no native addon to build). */
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import {
+  type Category, isReviewField, type LineItem, type Receipt, type ReceiptQuery, type ReceiptStatus,
+  type ReviewField, type SummaryGroup, type SummaryRow,
+} from "../shared/types.ts";
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS receipts (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    merchant    TEXT,
+    date        TEXT,              -- ISO format YYYY-MM-DD
+    total       REAL,
+    currency    TEXT DEFAULT 'USD',
+    category    TEXT DEFAULT 'Other',
+    items       TEXT DEFAULT '[]', -- JSON list of {name, price}
+    image_path  TEXT,
+    image_hash  TEXT UNIQUE,       -- sha256, used for duplicate detection
+    raw_text    TEXT,
+    status      TEXT DEFAULT 'needs_review',  -- needs_review | confirmed
+    created_at  TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+-- "Trader Joe's -> Groceries": remembered from user corrections
+CREATE TABLE IF NOT EXISTS merchant_rules (
+    merchant_key TEXT PRIMARY KEY,
+    category     TEXT NOT NULL
+);
+`;
+
+export interface NewReceipt {
+  merchant?: string | null;
+  date?: string | null;
+  total?: number | null;
+  currency?: string;
+  category?: Category;
+  items?: LineItem[];
+  image_path?: string | null;
+  image_hash?: string | null;
+  raw_text?: string | null;
+  status?: ReceiptStatus;
+  flags?: ReviewField[];
+}
+
+export type ReceiptFields = Partial<Pick<Receipt, "merchant" | "date" | "total" | "currency" | "category" | "status" | "flags">>;
+
+const UPDATABLE = new Set(["merchant", "date", "total", "currency", "category", "status", "flags"]);
+
+/** Columns added after the first release, created on startup if an older database lacks them. */
+const MIGRATIONS: [column: string, definition: string][] = [
+  ["flags", "TEXT DEFAULT '[]'"], // JSON list of ReviewField
+];
+
+// Whitelist: never interpolate user input into SQL.
+const GROUP_EXPRS: Record<SummaryGroup, string> = {
+  month: "substr(date, 1, 7)",
+  category: "category",
+  merchant: "merchant",
+};
+
+export function isSummaryGroup(value: unknown): value is SummaryGroup {
+  return typeof value === "string" && Object.hasOwn(GROUP_EXPRS, value);
+}
+
+type Row = Record<string, SQLInputValue>;
+
+export class ReceiptDb {
+  private db: DatabaseSync;
+
+  constructor(path: string) {
+    if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+    this.db = new DatabaseSync(path);
+    this.db.exec(SCHEMA);
+    const columns = new Set(
+      (this.db.prepare("PRAGMA table_info(receipts)").all() as Row[]).map((c) => String(c.name)),
+    );
+    for (const [column, definition] of MIGRATIONS) {
+      if (!columns.has(column)) this.db.exec(`ALTER TABLE receipts ADD COLUMN ${column} ${definition}`);
+    }
+  }
+
+  close(): void {
+    this.db.close();
+  }
+
+  insertReceipt(r: NewReceipt): number {
+    const result = this.db
+      .prepare(
+        `INSERT INTO receipts
+           (merchant, date, total, currency, category, items,
+            image_path, image_hash, raw_text, status, flags)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      )
+      .run(
+        r.merchant ?? null, r.date ?? null, r.total ?? null,
+        r.currency ?? "USD", r.category ?? "Other", JSON.stringify(r.items ?? []),
+        r.image_path ?? null, r.image_hash ?? null, r.raw_text ?? null,
+        r.status ?? "needs_review", JSON.stringify(r.flags ?? []),
+      );
+    return Number(result.lastInsertRowid);
+  }
+
+  findByHash(imageHash: string): { id: number } | undefined {
+    const row = this.db.prepare("SELECT id FROM receipts WHERE image_hash = ?").get(imageHash) as Row | undefined;
+    return row ? { id: Number(row.id) } : undefined;
+  }
+
+  getReceipt(id: number): Receipt | null {
+    const row = this.db.prepare("SELECT * FROM receipts WHERE id = ?").get(id) as Row | undefined;
+    return row ? toReceipt(row) : null;
+  }
+
+  listReceipts(query: ReceiptQuery = {}): Receipt[] {
+    let sql = "SELECT * FROM receipts WHERE 1=1";
+    const args: SQLInputValue[] = [];
+    if (query.start) { sql += " AND date >= ?"; args.push(query.start); }
+    if (query.end) { sql += " AND date <= ?"; args.push(query.end); }
+    if (query.status) { sql += " AND status = ?"; args.push(query.status); }
+    if (query.category) { sql += " AND category = ?"; args.push(query.category); }
+    const q = query.q?.trim();
+    if (q) {
+      // Plain LIKE search over merchant, line items (stored as JSON text) and the total.
+      // "!" escapes LIKE wildcards, so searching "50%" means the text "50%".
+      const like = `%${q.replace(/[!%_]/g, (c) => `!${c}`)}%`;
+      sql += " AND (merchant LIKE ? ESCAPE '!' OR items LIKE ? ESCAPE '!' OR printf('%.2f', total) LIKE ? ESCAPE '!')";
+      args.push(like, like, like);
+    }
+    sql += " ORDER BY COALESCE(date, created_at) DESC, id DESC";
+    if (query.limit && query.limit > 0) { sql += " LIMIT ?"; args.push(Math.floor(query.limit)); }
+    return (this.db.prepare(sql).all(...args) as Row[]).map(toReceipt);
+  }
+
+  updateReceipt(id: number, fields: ReceiptFields): void {
+    const entries = Object.entries(fields).filter(([k]) => UPDATABLE.has(k));
+    if (!entries.length) return;
+    const sets = entries.map(([k]) => `${k} = ?`).join(", ");
+    this.db
+      .prepare(`UPDATE receipts SET ${sets} WHERE id = ?`)
+      .run(...entries.map(([k, v]) => (k === "flags" ? JSON.stringify(v ?? []) : (v ?? null)) as SQLInputValue), id);
+  }
+
+  /** Deletes the receipt and returns its image filename, if there was one. */
+  deleteReceipt(id: number): string | null {
+    const row = this.db.prepare("SELECT image_path FROM receipts WHERE id = ?").get(id) as Row | undefined;
+    this.db.prepare("DELETE FROM receipts WHERE id = ?").run(id);
+    return row ? ((row.image_path as string | null) ?? null) : null;
+  }
+
+  getMerchantRule(merchantKey: string): Category | null {
+    const row = this.db
+      .prepare("SELECT category FROM merchant_rules WHERE merchant_key = ?")
+      .get(merchantKey) as Row | undefined;
+    return row ? (row.category as Category) : null;
+  }
+
+  setMerchantRule(merchantKey: string, category: Category): void {
+    this.db
+      .prepare(
+        `INSERT INTO merchant_rules (merchant_key, category) VALUES (?, ?)
+         ON CONFLICT(merchant_key) DO UPDATE SET category = excluded.category`,
+      )
+      .run(merchantKey, category);
+  }
+
+  /** Aggregate spending by month, category or merchant. */
+  summarize(group: SummaryGroup, start?: string | null, end?: string | null): SummaryRow[] {
+    const expr = GROUP_EXPRS[group];
+    let sql = `SELECT ${expr} AS label, ROUND(SUM(total), 2) AS total, COUNT(*) AS count
+               FROM receipts WHERE total IS NOT NULL AND date IS NOT NULL`;
+    const args: SQLInputValue[] = [];
+    if (start) { sql += " AND date >= ?"; args.push(start); }
+    if (end) { sql += " AND date <= ?"; args.push(end); }
+    sql += ` GROUP BY ${expr} ORDER BY ${group === "month" ? "label ASC" : "total DESC"}`;
+    return (this.db.prepare(sql).all(...args) as Row[]).map((r) => ({
+      label: String(r.label ?? ""),
+      total: Number(r.total),
+      count: Number(r.count),
+    }));
+  }
+}
+
+function toReceipt(row: Row): Receipt {
+  return {
+    id: Number(row.id),
+    merchant: (row.merchant as string | null) ?? null,
+    date: (row.date as string | null) ?? null,
+    total: row.total === null || row.total === undefined ? null : Number(row.total),
+    currency: (row.currency as string | null) ?? "USD",
+    category: ((row.category as string | null) ?? "Other") as Category,
+    items: JSON.parse((row.items as string | null) || "[]") as LineItem[],
+    image_path: (row.image_path as string | null) ?? null,
+    image_hash: (row.image_hash as string | null) ?? null,
+    raw_text: (row.raw_text as string | null) ?? null,
+    status: ((row.status as string | null) ?? "needs_review") as ReceiptStatus,
+    flags: parseFlags(row.flags),
+    created_at: String(row.created_at ?? ""),
+  };
+}
+
+function parseFlags(value: SQLInputValue | undefined): ReviewField[] {
+  try {
+    const parsed: unknown = JSON.parse(String(value ?? "[]"));
+    return Array.isArray(parsed) ? parsed.filter(isReviewField) : [];
+  } catch {
+    return [];
+  }
+}

@@ -1,0 +1,45 @@
+import type { SummaryRow } from "../../../shared/types.ts";
+import { categoryColor } from "../categories.ts";
+import { money, moneyShort } from "../format.ts";
+
+/** Vertical bars, one per month. `highlight` is the label to draw in the accent color. */
+export function MonthlyBars({ rows, highlight }: { rows: { label: string; short: string; total: number }[]; highlight?: string }) {
+  const max = Math.max(...rows.map((r) => r.total), 1);
+  return (
+    <div role="img" aria-label={`Spending by month: ${rows.map((r) => `${r.short} ${money(r.total)}`).join(", ")}`}>
+      <div className="bars">
+        {rows.map((r) => (
+          <div className="bar-col" key={r.label} title={`${r.short}: ${money(r.total)}`}>
+            {r.label === highlight && r.total > 0 && <span className="bar-value">{moneyShort(r.total)}</span>}
+            <div className={`bar${r.label === highlight ? " current" : ""}`} style={{ height: `${(r.total / max) * 88}%` }} />
+          </div>
+        ))}
+      </div>
+      <div className="bar-labels">
+        {rows.map((r) => <span key={r.label} className={r.label === highlight ? "current" : ""}>{r.short}</span>)}
+      </div>
+    </div>
+  );
+}
+
+/** Ranked horizontal bars, e.g. spending by category or merchant. */
+export function RankedBars({ rows, limit, colored = true }: { rows: SummaryRow[]; limit?: number; colored?: boolean }) {
+  if (!rows.length) return <p className="empty">Nothing to show yet.</p>;
+  const total = rows.reduce((sum, r) => sum + r.total, 0) || 1;
+  return (
+    <div className="hbars">
+      {rows.slice(0, limit).map((r) => {
+        const color = colored ? categoryColor(r.label) : "var(--accent)";
+        return (
+          <div key={r.label}>
+            <div className="hbar-top">
+              <span>{colored && <span className="dot" style={{ background: color }} />}<span className="row-title">{r.label || "Unknown"}</span></span>
+              <span className="num muted">{money(r.total)}</span>
+            </div>
+            <div className="hbar-track"><div className="hbar-fill" style={{ width: `${(r.total / total) * 100}%`, background: color }} /></div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
