@@ -107,4 +107,16 @@ describe("FallbackParser", () => {
     expect(r.total).toBe(1);
     expect(r.warning).toMatch(/local model couldn't read this receipt/);
   });
+
+  it("skips an unreachable primary without trying it", async () => {
+    let tried = false;
+    const offline: ReceiptParser = {
+      name: "offline",
+      parse: async () => { tried = true; return result; },
+      status: async () => ({ parser: "offline", state: "unavailable", label: "Ollama isn't running", detail: "" }),
+    };
+    const r = await new FallbackParser(offline, ok).parse(imagePath);
+    expect(tried).toBe(false);
+    expect(r.warning).toMatch(/^Ollama isn't running, so this receipt was read with the basic OCR reader/);
+  });
 });

@@ -27,6 +27,16 @@ npm run dev        # http://localhost:5000, with hot reload
 | `npm run build` | Typecheck, then build the client into `client/dist` |
 | `npm start` | Production mode: serves `client/dist` and the API |
 
+### Run it with Docker
+
+Each push to `main` runs the tests and publishes an image with GitHub Actions: `ghcr.io/jchen9803/receipt-tracker`.
+
+```
+docker run -p 5000:5000 -v ./data:/app/data -v ./uploads:/app/uploads   -e OLLAMA_HOST=http://<ollama-machine>:11434 ghcr.io/jchen9803/receipt-tracker:latest
+```
+
+Receipts live only in the two volumes, never in the image. To run it on a home server with Ollama on another PC, see [deploy/TRUENAS.md](deploy/TRUENAS.md).
+
 ### Settings (environment variables)
 
 | Variable | Default | What it does |

@@ -1,0 +1,15 @@
+# Never bake receipts or local state into the image
+data
+uploads
+*.db
+.env
+.env.*
+# Rebuilt inside the image
+node_modules
+client/dist
+# Not needed to build
+.git
+.github
+.claude
+deploy
+*.md

@@ -11,6 +11,13 @@ export class FallbackParser implements ReceiptParser {
   }
 
   async parse(imagePath: string): Promise<ParsedReceipt> {
+    // A quick health check first (2 s at most), so an unreachable primary, e.g. Ollama on a PC
+    // that's switched off, doesn't make every upload wait for a connection timeout.
+    const health = await this.primary.status?.().catch(() => null);
+    if (health && health.state !== "ready") {
+      const parsed = await this.fallback.parse(imagePath);
+      return { ...parsed, warning: `${health.label}, so this receipt was read with the basic OCR reader. Check the details carefully.` };
+    }
     try {
       return await this.primary.parse(imagePath);
     } catch (err) {
