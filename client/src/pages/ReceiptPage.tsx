@@ -4,7 +4,7 @@ import { useNavigate, useParams } from "react-router";
 import { CATEGORIES, type Receipt, type ReviewField } from "../../../shared/types.ts";
 import { api, ApiRequestError } from "../api.ts";
 import { useApp } from "../appState.tsx";
-import { categoryColor } from "../categories.ts";
+import { categoryColor } from "../categories.tsx";
 import { useFlash } from "../flash.tsx";
 import { longDate, money } from "../format.ts";
 import { PrivateImage } from "../components/PrivateImage.tsx";
