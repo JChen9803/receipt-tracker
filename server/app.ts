@@ -13,8 +13,8 @@ import { getParser, type ParsedReceipt, type ReceiptParser } from "./parsers/ind
 import { chatJson, ollamaConfig } from "./parsers/ollama.ts";
 import { isValidDate, parseMoney } from "./validate.ts";
 
-export const ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"]);
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB upload cap
+const ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"]);
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB upload cap
 
 export interface AppConfig {
   dbPath: string;

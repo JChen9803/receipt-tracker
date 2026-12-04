@@ -13,10 +13,10 @@ import { isValidDate } from "../validate.ts";
 import { titleIfShouting } from "./ocr.ts";
 import type { ParsedReceipt, ReceiptParser } from "./types.ts";
 
-export const DEFAULT_OLLAMA_HOST = "http://127.0.0.1:11434";
-export const DEFAULT_OLLAMA_MODEL = "bonsai-2:9b";
+const DEFAULT_OLLAMA_HOST = "http://127.0.0.1:11434";
+const DEFAULT_OLLAMA_MODEL = "bonsai-2:9b";
 
-export const RECEIPT_SCHEMA = {
+const RECEIPT_SCHEMA = {
   type: "object",
   properties: {
     merchant: { type: ["string", "null"] },
@@ -50,7 +50,7 @@ const PROMPT = `Read this receipt and fill in the JSON fields.
 
 Use null for anything you can't read. Don't guess numbers.`;
 
-export interface OllamaOptions {
+interface OllamaOptions {
   host?: string;
   model?: string;
   /** How long to wait for one request. The first request also loads the model. */

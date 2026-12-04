@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { createApp } from "../server/app.ts";
+import type { ReceiptParser } from "../server/parsers/index.ts";
 import { OcrParser } from "../server/parsers/ocr.ts";
 
 export const SAMPLE = [
@@ -31,14 +32,16 @@ export async function makeReceiptImage(lines: string[]): Promise<Buffer> {
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
-/** A fresh app on a temp database and upload folder. Call close() in afterEach. */
-export function makeTestApp() {
-  const dir = mkdtempSync(join(tmpdir(), "receipt-tracker-"));
-  const server = createApp({
-    dbPath: join(dir, "t.db"),
-    uploadDir: join(dir, "up"),
-    parser: sharedParser,
-  });
+/** A new, empty temp folder. */
+export function tempDir(prefix = "receipt-tracker-"): string {
+  return mkdtempSync(join(tmpdir(), prefix));
+}
+
+/** A fresh app on a temp database and upload folder, using the shared OCR parser unless given one.
+ * Call close() when done: it also deletes the temp folder. */
+export function makeTestApp(parser: ReceiptParser = sharedParser) {
+  const dir = tempDir();
+  const server = createApp({ dbPath: join(dir, "t.db"), uploadDir: join(dir, "up"), parser });
   return {
     app: server.app,
     async close() {

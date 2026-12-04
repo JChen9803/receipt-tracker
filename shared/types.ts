@@ -137,6 +137,11 @@ export interface AskRow {
   average: number;
 }
 
+/** The number a row stands for in an answer: how many receipts, the average, or the total spent. */
+export function metricValue(metric: AskMetric, row: AskRow): number {
+  return metric === "count" ? row.count : metric === "average" ? row.average : row.total;
+}
+
 export interface AskResult {
   question: string;
   answer: string;

@@ -8,7 +8,7 @@
  */
 import {
   ASK_GROUPS, ASK_METRICS, ASK_SORTS, type AskPlan, type AskResult, type AskRow, CATEGORIES, isCategory,
-  type Receipt,
+  metricValue, type Receipt,
 } from "../shared/types.ts";
 import type { ReceiptDb, ReceiptFilters } from "./db.ts";
 import type { ChatMessage } from "./parsers/ollama.ts";
@@ -24,7 +24,7 @@ export const MAX_QUESTION_LENGTH = 300;
 const MAX_LIMIT = 50;
 const RECEIPTS_SHOWN = 50;
 
-export const PERIODS = [
+const PERIODS = [
   "all_time", "this_month", "last_month", "this_year", "last_year",
   "last_7_days", "last_30_days", "last_90_days", "named_month", "named_year", "custom",
 ] as const;
@@ -34,7 +34,7 @@ const MONTH_NAMES = [
 ] as const;
 type Period = (typeof PERIODS)[number];
 
-export const PLAN_SCHEMA = {
+const PLAN_SCHEMA = {
   type: "object",
   properties: {
     about_spending: { type: "boolean", description: "false if the question isn't about the user's receipts or spending" },
@@ -309,7 +309,7 @@ const namedYear = (v: unknown): number | null =>
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export function formatDate(iso: string): string {
+function formatDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   return `${MONTHS[m - 1]} ${d}, ${y}`;
 }
@@ -334,7 +334,7 @@ const METRIC_LABELS = { total: "Total spent", count: "Number of receipts", avera
 const GROUP_LABELS = { none: null, category: "By category", merchant: "By store", month: "By month" } as const;
 
 /** The plan as short chips, so the user can see what was looked up. */
-export function describePlan(plan: AskPlan): string[] {
+function describePlan(plan: AskPlan): string[] {
   return [
     METRIC_LABELS[plan.metric],
     GROUP_LABELS[plan.group_by],
@@ -364,12 +364,13 @@ function scope(plan: AskPlan): string {
 }
 
 /** A plain sentence from the numbers, used when the model's wording isn't needed or doesn't check out. */
-export function computedAnswer(plan: AskPlan, rows: AskRow[], receipts: Receipt[]): string {
+function computedAnswer(plan: AskPlan, rows: AskRow[], receipts: Receipt[]): string {
   const where = scope(plan);
   if (!rows.length && !receipts.length) return `I didn't find any receipts${where}.`;
   const label = (r: AskRow) => (plan.group_by === "month" ? formatMonth(r.label) : r.label);
-  const value = (r: AskRow) =>
-    plan.metric === "count" ? plural(r.count, "receipt") : plan.metric === "average" ? `${money(r.average)} on average` : money(r.total);
+  const value = (r: AskRow) => plan.metric === "count"
+    ? plural(r.count, "receipt")
+    : `${money(metricValue(plan.metric, r))}${plan.metric === "average" ? " on average" : ""}`;
 
   if (plan.metric === "list") {
     const top = receipts[0];
@@ -412,7 +413,7 @@ export function amountsCheckOut(text: string, rows: AskRow[], receipts: Receipt[
 // ---------- dates ----------
 
 /** Today's date where the server runs (set TZ in Docker to change it). */
-export function localToday(): string {
+function localToday(): string {
   const d = new Date();
   return makeIsoDate(d.getFullYear(), d.getMonth() + 1, d.getDate())!;
 }
