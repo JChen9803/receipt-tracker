@@ -7,6 +7,7 @@ import { useApp } from "../appState.tsx";
 import { categoryColor } from "../categories.ts";
 import { useFlash } from "../flash.tsx";
 import { longDate, money } from "../format.ts";
+import { PrivateImage } from "../components/PrivateImage.tsx";
 import NotFound from "./NotFound.tsx";
 
 type State = { kind: "loading" } | { kind: "missing" } | { kind: "error"; message: string } | { kind: "ready"; receipt: Receipt };
@@ -118,13 +119,13 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
 
       <div className="review">
         <div className="receipt-image">
-          {image ? <a href={image} target="_blank" rel="noreferrer"><img src={image} alt="Receipt photo" /></a>
+          {image ? <PrivateImage key={image} src={image} alt="Receipt photo" />
                  : <p className="empty">No photo.</p>}
         </div>
 
         <section className="card">
           <div className="summary">
-            {image && <a className="thumb" href={image} target="_blank" rel="noreferrer"><img src={image} alt="Receipt photo, tap to enlarge" /></a>}
+            {image && <PrivateImage key={image} className="thumb" compact src={image} alt="Receipt photo, tap to enlarge" />}
             <div style={{ minWidth: 0 }}>
               <div className="row-title">{values.merchant || "Unknown merchant"}</div>
               <div className="summary-total num">{values.total && Number.isFinite(Number(values.total)) ? money(Number(values.total), r.currency) : "–"}</div>

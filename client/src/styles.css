@@ -169,6 +169,21 @@ button.chip.active { background: var(--primary); color: var(--on-primary); }
   margin: 0 auto; border-radius: 6px; }
 .summary { display: flex; align-items: center; gap: 12px; }
 .summary .thumb { display: none; }
+
+/* Receipt photos start blurred (card numbers, addresses, names) until clicked. */
+.private-image { position: relative; display: block; width: fit-content; max-width: 100%; margin: 0 auto; overflow: hidden; border-radius: 6px; }
+.private-image a { display: block; height: 100%; }
+.private-image:not(.shown) img { filter: blur(22px) saturate(0.6); transform: scale(1.08); user-select: none; }
+.private-image.compact:not(.shown) img { filter: blur(5px) saturate(0.6); transform: scale(1.2); }
+.private-image-show { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0;
+  border: 0; background: rgba(0, 0, 0, 0.06); color: inherit; cursor: pointer; }
+.private-image-pill { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 99px;
+  background: var(--surface); color: var(--text); font-size: 13px; font-weight: 500; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); }
+.private-image-show:hover .private-image-pill { background: var(--fill); }
+.private-image.compact .private-image-pill { padding: 5px; }
+.private-image-hide { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.55); color: #fff; cursor: pointer; }
+.private-image-hide:hover { background: rgba(0, 0, 0, 0.75); }
 .summary-total { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
 .status-chip { font-size: 12px; padding: 2px 10px; border-radius: 99px; font-weight: 500; }
 .status-chip.needs_review { background: var(--warn-bg); color: var(--warn); }
