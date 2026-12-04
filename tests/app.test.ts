@@ -1,7 +1,12 @@
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type { Express } from "express";
 import request from "supertest";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ReceiptDb } from "../server/db.ts";
+import type { ParsedReceipt } from "../server/parsers/index.ts";
 import type { Receipt } from "../shared/types.ts";
-import { makeReceiptImage, makeTestApp, SAMPLE, sharedParser } from "./helpers.ts";
+import { makeReceiptImage, makeTestApp, SAMPLE, sharedParser, tempDir } from "./helpers.ts";
 
 let ctx: ReturnType<typeof makeTestApp>;
 beforeEach(() => { ctx = makeTestApp(); });
@@ -111,22 +116,13 @@ describe("receipts API", () => {
 
 describe("parser category suggestions", () => {
   it("uses the parser's category unless the merchant name or a learned rule says otherwise", async () => {
-    const { createApp } = await import("../server/app.ts");
-    const { mkdtempSync } = await import("node:fs");
-    const { tmpdir } = await import("node:os");
-    const { join } = await import("node:path");
-    const dir = mkdtempSync(join(tmpdir(), "receipt-suggest-"));
     let n = 0;
-    const server = createApp({
-      dbPath: join(dir, "t.db"),
-      uploadDir: join(dir, "up"),
-      parser: {
-        name: "fake",
-        parse: async () => ({
-          merchant: "Corner Shop", date: "2026-11-14", total: 3 + n++, currency: "USD",
-          items: [], raw_text: "", category: "Health",
-        }),
-      },
+    const server = makeTestApp({
+      name: "fake",
+      parse: async () => ({
+        merchant: "Corner Shop", date: "2026-11-14", total: 3 + n++, currency: "USD",
+        items: [], raw_text: "", category: "Health",
+      }),
     });
     const send = (body: string) =>
       request(server.app).post("/api/receipts").attach("receipt", Buffer.from(body), "r.png");
@@ -137,21 +133,12 @@ describe("parser category suggestions", () => {
   });
 
   it("trusts a keyword in the merchant name over the parser's guess", async () => {
-    const { createApp } = await import("../server/app.ts");
-    const { mkdtempSync } = await import("node:fs");
-    const { tmpdir } = await import("node:os");
-    const { join } = await import("node:path");
-    const dir = mkdtempSync(join(tmpdir(), "receipt-suggest-"));
-    const server = createApp({
-      dbPath: join(dir, "t.db"),
-      uploadDir: join(dir, "up"),
-      parser: {
-        name: "fake",
-        parse: async () => ({
-          merchant: "Blue Bottle Coffee", date: null, total: 5, currency: "USD",
-          items: [], raw_text: "", category: "Groceries",
-        }),
-      },
+    const server = makeTestApp({
+      name: "fake",
+      parse: async () => ({
+        merchant: "Blue Bottle Coffee", date: null, total: 5, currency: "USD",
+        items: [], raw_text: "", category: "Groceries",
+      }),
     });
     const res = await request(server.app).post("/api/receipts").attach("receipt", Buffer.from("x"), "r.png");
     expect(res.body.receipt.category).toBe("Dining");
@@ -160,28 +147,19 @@ describe("parser category suggestions", () => {
 });
 
 describe("search, filters, flags and status", () => {
-  async function appWith(results: Partial<import("../server/parsers/types.ts").ParsedReceipt>[]) {
-    const { createApp } = await import("../server/app.ts");
-    const { mkdtempSync } = await import("node:fs");
-    const { tmpdir } = await import("node:os");
-    const { join } = await import("node:path");
-    const dir = mkdtempSync(join(tmpdir(), "receipt-search-"));
+  function appWith(results: Partial<ParsedReceipt>[]) {
     let n = 0;
-    return createApp({
-      dbPath: join(dir, "t.db"),
-      uploadDir: join(dir, "up"),
-      parser: {
-        name: "fake",
-        parse: async () => ({ merchant: null, date: null, total: null, currency: "USD", items: [], raw_text: "", ...results[n++] }),
-        status: async () => ({ parser: "fake", state: "ready", label: "Fake ready", detail: "" }),
-      },
+    return makeTestApp({
+      name: "fake",
+      parse: async () => ({ merchant: null, date: null, total: null, currency: "USD", items: [], raw_text: "", ...results[n++] }),
+      status: async () => ({ parser: "fake", state: "ready", label: "Fake ready", detail: "" }),
     });
   }
-  const send = (app: import("express").Express, body: string) =>
+  const send = (app: Express, body: string) =>
     request(app).post("/api/receipts").attach("receipt", Buffer.from(body), "r.png");
 
   it("searches merchants, items and totals, and filters by status and category", async () => {
-    const server = await appWith([
+    const server = appWith([
       { merchant: "Blue Bottle Coffee", date: "2026-11-14", total: 10.6, items: [{ name: "Oat Latte", price: 5.5 }], category: "Dining" },
       { merchant: "Maple Street Market", date: "2026-11-20", total: 27.36, items: [{ name: "Strawberries", price: 4.99 }], category: "Groceries" },
       { merchant: "100% Juice Bar", date: "2026-11-21", total: 7, items: [], category: "Dining" },
@@ -203,7 +181,7 @@ describe("search, filters, flags and status", () => {
   });
 
   it("counts receipts by status", async () => {
-    const server = await appWith([{ merchant: "A", total: 1 }, { merchant: "B", total: 2 }]);
+    const server = appWith([{ merchant: "A", total: 1 }, { merchant: "B", total: 2 }]);
     expect((await request(server.app).get("/api/receipts/count").expect(200)).body)
       .toEqual({ total: 0, needs_review: 0, confirmed: 0 });
     await send(server.app, "a");
@@ -215,7 +193,7 @@ describe("search, filters, flags and status", () => {
   });
 
   it("stores the parser's flags and clears them on confirm", async () => {
-    const server = await appWith([{ merchant: "Deli", total: 5, flags: ["date", "total"] }]);
+    const server = appWith([{ merchant: "Deli", total: 5, flags: ["date", "total"] }]);
     const { body } = await send(server.app, "x");
     expect(body.receipt.flags).toEqual(["date", "total"]);
     const confirmed = await request(server.app).patch("/api/receipts/1").send({ merchant: "Deli", total: "5" });
@@ -224,7 +202,7 @@ describe("search, filters, flags and status", () => {
   });
 
   it("reports parser status", async () => {
-    const server = await appWith([]);
+    const server = appWith([]);
     expect((await request(server.app).get("/api/status").expect(200)).body.label).toBe("Fake ready");
     await server.close();
   });
@@ -232,12 +210,7 @@ describe("search, filters, flags and status", () => {
 
 describe("database migration", () => {
   it("adds the flags column to a database created before it existed", async () => {
-    const { DatabaseSync } = await import("node:sqlite");
-    const { mkdtempSync } = await import("node:fs");
-    const { tmpdir } = await import("node:os");
-    const { join } = await import("node:path");
-    const { ReceiptDb } = await import("../server/db.ts");
-    const path = join(mkdtempSync(join(tmpdir(), "receipt-migrate-")), "old.db");
+    const path = join(tempDir("receipt-migrate-"), "old.db");
     const old = new DatabaseSync(path);
     old.exec(`CREATE TABLE receipts (id INTEGER PRIMARY KEY AUTOINCREMENT, merchant TEXT, date TEXT, total REAL,
       currency TEXT DEFAULT 'USD', category TEXT DEFAULT 'Other', items TEXT DEFAULT '[]', image_path TEXT,

@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS merchant_rules (
 );
 `;
 
-export interface NewReceipt {
+interface NewReceipt {
   merchant?: string | null;
   date?: string | null;
   total?: number | null;
@@ -55,9 +55,11 @@ export interface ReceiptFilters extends ReceiptQuery {
   sort?: AskSort | null;
   /** Leave out receipts in these categories. */
   exclude_categories?: Category[] | null;
+  /** Only receipts that have a date. */
+  dated?: boolean;
 }
 
-export type ReceiptFields = Partial<Pick<Receipt, "merchant" | "date" | "total" | "currency" | "category" | "status" | "flags">>;
+type ReceiptFields = Partial<Pick<Receipt, "merchant" | "date" | "total" | "currency" | "category" | "status" | "flags">>;
 
 const UPDATABLE = new Set(["merchant", "date", "total", "currency", "category", "status", "flags"]);
 
@@ -133,18 +135,19 @@ export class ReceiptDb {
   }
 
   /** Total, count and average spent, overall (group "none") or per category, merchant or month.
-   * Only receipts with a total count. Used by the assistant. */
-  spendBy(group: AskGroup, filters: ReceiptFilters, sort: AskSort, limit: number): AskRow[] {
-    const { where, args } = filterSql(filters);
+   * Only receipts with a total count, and month groups also need a date. No limit means every group. */
+  spendBy(group: AskGroup, filters: ReceiptFilters, sort: AskSort, limit?: number): AskRow[] {
+    const { where, args } = filterSql({ ...filters, dated: filters.dated || group === "month" });
     const expr = group === "none" ? "'All'" : GROUP_EXPRS[group];
     const order = sort === "lowest" ? "total ASC"
       : sort === "oldest" && group === "month" ? "label ASC"
       : sort === "newest" && group === "month" ? "label DESC"
       : "total DESC";
     const sql = `SELECT ${expr} AS label, ROUND(SUM(total), 2) AS total, COUNT(*) AS count, ROUND(AVG(total), 2) AS average
-                 FROM receipts WHERE total IS NOT NULL ${group === "month" ? "AND date IS NOT NULL" : ""} AND ${where}
-                 GROUP BY ${expr} ORDER BY ${order}, label ASC LIMIT ?`;
-    return (this.db.prepare(sql).all(...args, Math.max(1, Math.floor(limit))) as Row[])
+                 FROM receipts WHERE total IS NOT NULL AND ${where}
+                 GROUP BY ${expr} ORDER BY ${order}, label ASC${limit ? " LIMIT ?" : ""}`;
+    if (limit) args.push(Math.max(1, Math.floor(limit)));
+    return (this.db.prepare(sql).all(...args) as Row[])
       .filter((r) => Number(r.count) > 0)
       .map((r) => ({
         label: r.label === null || r.label === undefined ? "Unknown" : String(r.label),
@@ -217,20 +220,11 @@ export class ReceiptDb {
       .run(merchantKey, category);
   }
 
-  /** Aggregate spending by month, category or merchant. */
+  /** Spending per month (oldest first), category or merchant (largest first), for the charts.
+   * Receipts without a date or total are left out. */
   summarize(group: SummaryGroup, start?: string | null, end?: string | null): SummaryRow[] {
-    const expr = GROUP_EXPRS[group];
-    let sql = `SELECT ${expr} AS label, ROUND(SUM(total), 2) AS total, COUNT(*) AS count
-               FROM receipts WHERE total IS NOT NULL AND date IS NOT NULL`;
-    const args: SQLInputValue[] = [];
-    if (start) { sql += " AND date >= ?"; args.push(start); }
-    if (end) { sql += " AND date <= ?"; args.push(end); }
-    sql += ` GROUP BY ${expr} ORDER BY ${group === "month" ? "label ASC" : "total DESC"}`;
-    return (this.db.prepare(sql).all(...args) as Row[]).map((r) => ({
-      label: String(r.label ?? ""),
-      total: Number(r.total),
-      count: Number(r.count),
-    }));
+    return this.spendBy(group, { start, end, dated: true }, group === "month" ? "oldest" : "highest")
+      .map(({ label, total, count }) => ({ label, total, count }));
   }
 }
 
@@ -250,6 +244,7 @@ function filterSql(query: ReceiptFilters): { where: string; args: SQLInputValue[
   const args: SQLInputValue[] = [];
   if (query.start) { parts.push("date >= ?"); args.push(query.start); }
   if (query.end) { parts.push("date <= ?"); args.push(query.end); }
+  if (query.dated) parts.push("date IS NOT NULL");
   if (query.status) { parts.push("status = ?"); args.push(query.status); }
   if (query.category) { parts.push("category = ?"); args.push(query.category); }
   if (query.exclude_categories?.length) {

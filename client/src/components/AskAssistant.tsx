@@ -2,7 +2,7 @@
 import { IconArrowUp, IconSparkles, IconTrash, IconX } from "@tabler/icons-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
-import type { AskResult } from "../../../shared/types.ts";
+import { type AskResult, type AskRow, metricValue } from "../../../shared/types.ts";
 import { api } from "../api.ts";
 import { useApp } from "../appState.tsx";
 import { money, monthName } from "../format.ts";
@@ -201,9 +201,8 @@ function ResultView({ result }: { result: AskResult }) {
   const { plan, rows, receipts } = result;
   const grouped = plan.metric !== "list" && plan.group_by !== "none" && rows.length > 0;
   const rowLabel = (label: string) => (plan.group_by === "month" ? monthName(label) : label);
-  const valueOf = (r: AskResult["rows"][number]) =>
-    plan.metric === "count" ? r.count : plan.metric === "average" ? r.average : r.total;
-  const shown = (r: AskResult["rows"][number]) => (plan.metric === "count" ? `${r.count}` : money(valueOf(r)));
+  const valueOf = (r: AskRow) => metricValue(plan.metric, r);
+  const shown = (r: AskRow) => (plan.metric === "count" ? `${r.count}` : money(valueOf(r)));
   const max = Math.max(...rows.map(valueOf), 0);
 
   return (
