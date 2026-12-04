@@ -102,6 +102,16 @@ describe("POST /api/ask", () => {
     expect((await ask("blue bottle groceries?").expect(200)).body.rows[0].count).toBe(2);
   });
 
+  it("leaves out excluded categories", async () => {
+    plan = { metric: "list", period: "all_time", category: "Any", exclude_categories: ["Shopping"], sort: "highest", limit: 1 };
+    const res = await ask("biggest purchase excluding shopping?").expect(200);
+    expect(res.body.receipts.map((r: { merchant: string }) => r.merchant)).toEqual(["Maple Street Market"]);
+    expect(res.body.description).toContain("Not Shopping");
+    plan = { metric: "total", group_by: "category", period: "all_time", exclude_categories: ["Shopping", "Dining", "Bogus"] };
+    expect((await ask("by category without shopping or dining").expect(200)).body.rows.map((r: { label: string }) => r.label))
+      .toEqual(["Groceries"]);
+  });
+
   it("skips the answer step when nothing matches", async () => {
     plan = { metric: "total", period: "all_time", merchant: "Nowhere Inc" };
     const res = await ask("how much at nowhere?").expect(200);
@@ -132,13 +142,14 @@ describe("normalizePlan", () => {
       "2026-12-04",
     );
     expect(understood).toBe(true);
-    expect(p).toEqual({ metric: "total", group_by: "none", start: null, end: null, category: null, merchant: null, item: null, sort: "highest", limit: 50 });
+    expect(p).toEqual({ metric: "total", group_by: "none", start: null, end: null, category: null, exclude_categories: [], merchant: null, item: null, sort: "highest", limit: 50 });
   });
 
   it("only filters by Other when the question says other", () => {
     expect(normalizePlan({ category: "Other" }, "2026-12-04", "how much at dunkin?").plan.category).toBeNull();
     expect(normalizePlan({ category: "Other" }, "2026-12-04", "spending on other stuff").plan.category).toBe("Other");
     expect(normalizePlan({ category: "Other" }, "2026-12-04", "brother's gift").plan.category).toBeNull();
+    expect(normalizePlan({ category: "Other" }, "2026-12-04", "anything other than groceries").plan.category).toBeNull();
   });
 
   it("forces lists to be ungrouped and swaps reversed dates", () => {

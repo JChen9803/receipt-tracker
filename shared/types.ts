@@ -51,10 +51,6 @@ export interface ReceiptQuery {
   status?: ReceiptStatus | null;
   category?: Category | null;
   limit?: number | null;
-  /** Server-side only (used by the assistant): merchant name contains / line items contain / order. */
-  merchant?: string | null;
-  item?: string | null;
-  sort?: AskSort | null;
 }
 
 /** GET /api/status: what reads receipts right now. */
@@ -123,6 +119,8 @@ export interface AskPlan {
   start: string | null;
   end: string | null;
   category: Category | null;
+  /** "excluding utilities", "not counting travel". */
+  exclude_categories: Category[];
   merchant: string | null;
   item: string | null;
   sort: AskSort;

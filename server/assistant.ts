@@ -8,9 +8,9 @@
  */
 import {
   ASK_GROUPS, ASK_METRICS, ASK_SORTS, type AskPlan, type AskResult, type AskRow, CATEGORIES, isCategory,
-  type Receipt, type ReceiptQuery,
+  type Receipt,
 } from "../shared/types.ts";
-import type { ReceiptDb } from "./db.ts";
+import type { ReceiptDb, ReceiptFilters } from "./db.ts";
 import type { ChatMessage } from "./parsers/ollama.ts";
 import { isValidDate, makeIsoDate } from "./validate.ts";
 
@@ -46,12 +46,13 @@ export const PLAN_SCHEMA = {
     start: { type: ["string", "null"], description: "YYYY-MM-DD, only when period is custom" },
     end: { type: ["string", "null"], description: "YYYY-MM-DD, only when period is custom" },
     category: { type: "string", enum: ["Any", ...CATEGORIES] },
+    exclude_categories: { type: "array", items: { type: "string", enum: [...CATEGORIES] } },
     merchant: { type: ["string", "null"] },
     item: { type: ["string", "null"] },
     sort: { type: "string", enum: [...ASK_SORTS] },
     limit: { type: "integer" },
   },
-  required: ["about_spending", "metric", "group_by", "period", "month", "year", "start", "end", "category", "merchant", "item", "sort", "limit"],
+  required: ["about_spending", "metric", "group_by", "period", "month", "year", "start", "end", "category", "exclude_categories", "merchant", "item", "sort", "limit"],
 } as const;
 
 const ANSWER_SCHEMA = {
@@ -69,6 +70,7 @@ Fields:
 - group_by: "none", or "category" / "merchant" / "month" for questions like "which category...", "where do I spend the most", "by month". Use "none" with metric "list".
 - period: the time range. No time mentioned means "all_time". A month by name ("in October") is "named_month" with month set (and year only if the question says one). A year by number ("in 2025") is "named_year" with year set. Use "custom" with start and end (YYYY-MM-DD) only for exact dates. Otherwise month is "none" and year, start and end are null.
 - category: one of ${CATEGORIES.join(", ")} only if the question asks about a kind of spending (coffee, restaurants and fast food are Dining; gas, rides and parking are Transport). Use "Any" when the question names a store or product, or no kind of spending.
+- exclude_categories: categories the question says to leave out ("excluding utilities", "not counting travel", "other than groceries", "besides rent"). Else an empty list.
 - merchant: part of a store name if the question names a store, e.g. "costco". Else null.
 - item: a product name if the question asks about a specific product, e.g. "milk". Else null.
 - sort: "highest" or "lowest" for biggest/smallest; "newest" or "oldest" for most recent/first. Default "highest" when grouping, "newest" for lists.
@@ -78,6 +80,7 @@ Examples (today is ${today}):
 "How much did I spend on dining last month?" -> metric total, group_by none, period last_month, category Dining
 "Where do I spend the most?" -> metric total, group_by merchant, period all_time, sort highest, limit 5
 "What was my biggest purchase this year?" -> metric list, period this_year, sort highest, limit 1
+"What was my biggest purchase, excluding utilities?" -> metric list, period all_time, category Any, exclude_categories [Utilities], sort highest, limit 1
 "How many times did I go to Starbucks?" -> metric count, merchant "starbucks", period all_time
 "When did I last buy milk?" -> metric list, item "milk", sort newest, limit 1
 "What did I spend on groceries in October?" -> metric total, period named_month, month October, year null, category Groceries
@@ -159,8 +162,9 @@ export class Assistant {
   }
 
   private run(plan: AskPlan): { rows: AskRow[]; receipts: Receipt[] } {
-    const filters: ReceiptQuery = {
-      start: plan.start, end: plan.end, category: plan.category, merchant: plan.merchant, item: plan.item,
+    const filters: ReceiptFilters = {
+      start: plan.start, end: plan.end, category: plan.category, exclude_categories: plan.exclude_categories,
+      merchant: plan.merchant, item: plan.item,
     };
     if (plan.metric === "list") {
       return {
@@ -193,6 +197,9 @@ export function normalizePlan(raw: unknown, today: string, question = ""): { pla
   const group_by = metric === "list" ? "none" : pick(ASK_GROUPS, a.group_by, "none");
   const { start, end } = resolvePeriod(pick(PERIODS, a.period, "all_time"), a, today);
   const defaultSort = metric === "list" || group_by === "month" ? "newest" : "highest";
+  // Small models reach for "Other" when nothing fits; only filter by it when the user said "other"
+  // (but not "other than ...", which is an exclusion).
+  const category = isCategory(a.category) && (a.category !== "Other" || /\bother\b(?!\s+than)/i.test(question)) ? a.category : null;
   const limitNum = typeof a.limit === "number" && Number.isFinite(a.limit) ? Math.floor(a.limit) : 10;
   return {
     understood: a.about_spending !== false,
@@ -201,8 +208,10 @@ export function normalizePlan(raw: unknown, today: string, question = ""): { pla
       group_by,
       start,
       end,
-      // Small models reach for "Other" when nothing fits; only filter by it when the user said "other".
-      category: isCategory(a.category) && (a.category !== "Other" || /\bother\b/i.test(question)) ? a.category : null,
+      category,
+      exclude_categories: Array.isArray(a.exclude_categories)
+        ? [...new Set(a.exclude_categories.filter(isCategory))].filter((c) => c !== category)
+        : [],
       merchant: shortText(a.merchant),
       item: shortText(a.item),
       sort: pick(ASK_SORTS, a.sort, defaultSort),
@@ -283,6 +292,7 @@ export function describePlan(plan: AskPlan): string[] {
     METRIC_LABELS[plan.metric],
     GROUP_LABELS[plan.group_by],
     plan.category,
+    plan.exclude_categories.length ? `Not ${plan.exclude_categories.join(", ")}` : null,
     plan.merchant && `Store: “${plan.merchant}”`,
     plan.item && `Item: “${plan.item}”`,
     dateRange(plan.start, plan.end) ?? "All time",
@@ -294,6 +304,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 function scope(plan: AskPlan): string {
   const parts: string[] = [];
   if (plan.category) parts.push(`on ${plan.category}`);
+  if (plan.exclude_categories.length) parts.push(`excluding ${plan.exclude_categories.join(" and ")}`);
   if (plan.merchant) parts.push(`at “${plan.merchant}”`);
   if (plan.item) parts.push(`with “${plan.item}”`);
   const range = dateRange(plan.start, plan.end);

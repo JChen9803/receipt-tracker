@@ -44,6 +44,17 @@ export interface NewReceipt {
   flags?: ReviewField[];
 }
 
+/** ReceiptQuery plus filters only the server uses (for the assistant). */
+export interface ReceiptFilters extends ReceiptQuery {
+  /** Merchant name contains this. */
+  merchant?: string | null;
+  /** A line item's name contains this. */
+  item?: string | null;
+  sort?: AskSort | null;
+  /** Leave out receipts in these categories. */
+  exclude_categories?: Category[] | null;
+}
+
 export type ReceiptFields = Partial<Pick<Receipt, "merchant" | "date" | "total" | "currency" | "category" | "status" | "flags">>;
 
 const UPDATABLE = new Set(["merchant", "date", "total", "currency", "category", "status", "flags"]);
@@ -112,7 +123,7 @@ export class ReceiptDb {
     return row ? toReceipt(row) : null;
   }
 
-  listReceipts(query: ReceiptQuery = {}): Receipt[] {
+  listReceipts(query: ReceiptFilters = {}): Receipt[] {
     const { where, args } = filterSql(query);
     let sql = `SELECT * FROM receipts WHERE ${where} ORDER BY ${LIST_ORDER[query.sort ?? "newest"]}`;
     if (query.limit && query.limit > 0) { sql += " LIMIT ?"; args.push(Math.floor(query.limit)); }
@@ -121,7 +132,7 @@ export class ReceiptDb {
 
   /** Total, count and average spent, overall (group "none") or per category, merchant or month.
    * Only receipts with a total count. Used by the assistant. */
-  spendBy(group: AskGroup, filters: ReceiptQuery, sort: AskSort, limit: number): AskRow[] {
+  spendBy(group: AskGroup, filters: ReceiptFilters, sort: AskSort, limit: number): AskRow[] {
     const { where, args } = filterSql(filters);
     const expr = group === "none" ? "'All'" : GROUP_EXPRS[group];
     const order = sort === "lowest" ? "total ASC"
@@ -211,13 +222,17 @@ const LIST_ORDER: Record<AskSort, string> = {
 const likeArg = (s: string) => `%${s.replace(/[!%_]/g, (c) => `!${c}`)}%`;
 
 /** WHERE clause for ReceiptQuery filters. Values are always bound parameters, never SQL text. */
-function filterSql(query: ReceiptQuery): { where: string; args: SQLInputValue[] } {
+function filterSql(query: ReceiptFilters): { where: string; args: SQLInputValue[] } {
   const parts = ["1=1"];
   const args: SQLInputValue[] = [];
   if (query.start) { parts.push("date >= ?"); args.push(query.start); }
   if (query.end) { parts.push("date <= ?"); args.push(query.end); }
   if (query.status) { parts.push("status = ?"); args.push(query.status); }
   if (query.category) { parts.push("category = ?"); args.push(query.category); }
+  if (query.exclude_categories?.length) {
+    parts.push(`category NOT IN (${query.exclude_categories.map(() => "?").join(", ")})`);
+    args.push(...query.exclude_categories);
+  }
   const q = query.q?.trim();
   if (q) {
     // Plain LIKE search over merchant, line items (stored as JSON text) and the total.
