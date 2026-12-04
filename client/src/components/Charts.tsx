@@ -2,15 +2,15 @@ import type { SummaryRow } from "../../../shared/types.ts";
 import { categoryColor } from "../categories.ts";
 import { money, moneyShort } from "../format.ts";
 
-/** Vertical bars, one per month. `highlight` is the label to draw in the accent color. */
+/** Vertical bars, one per month, each with its amount on top. `highlight` is the month drawn in the accent color. */
 export function MonthlyBars({ rows, highlight }: { rows: { label: string; short: string; total: number }[]; highlight?: string }) {
   const max = Math.max(...rows.map((r) => r.total), 1);
   return (
     <div role="img" aria-label={`Spending by month: ${rows.map((r) => `${r.short} ${money(r.total)}`).join(", ")}`}>
-      <div className="bars">
+      <div className={`bars${rows.length > 6 ? " many" : ""}`}>
         {rows.map((r) => (
           <div className="bar-col" key={r.label} title={`${r.short}: ${money(r.total)}`}>
-            {r.label === highlight && r.total > 0 && <span className="bar-value">{moneyShort(r.total)}</span>}
+            {r.total > 0 && <span className={`bar-value${r.label === highlight ? " current" : ""}`}>{moneyShort(r.total)}</span>}
             <div className={`bar${r.label === highlight ? " current" : ""}`} style={{ height: `${(r.total / max) * 88}%` }} />
           </div>
         ))}

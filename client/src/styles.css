@@ -102,7 +102,8 @@ input, select, button, textarea { font: inherit; color: inherit; }
 .bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
 .bar { width: 100%; max-width: 56px; border-radius: 6px; background: var(--fill); min-height: 3px; }
 .bar.current { background: var(--accent); }
-.bar-value { font-size: 11px; color: var(--text-2); }
+.bar-value { font-size: 11px; color: var(--text-2); white-space: nowrap; }
+.bar-value.current { color: var(--text); font-weight: 600; }
 .bar-labels { display: flex; gap: 8px; margin-top: 6px; }
 .bar-labels span { flex: 1; text-align: center; font-size: 11px; color: var(--text-3); min-width: 0; }
 .bar-labels span.current { color: var(--text); font-weight: 500; }
@@ -280,6 +281,7 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
   .tab.active { color: var(--text); }
   .tab .nav-count { position: absolute; top: 0; right: 4px; margin: 0; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bars.many .bar-value:not(.current) { display: none; } /* 12 amounts don't fit side by side on a phone */
   .grid-2 { grid-template-columns: minmax(0, 1fr); }
   .row { grid-template-columns: 36px minmax(0, 1fr) auto; }
   .row .chip { display: none; }
