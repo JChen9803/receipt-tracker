@@ -20,6 +20,8 @@ let server: ReturnType<typeof createApp>;
 let plan: unknown;
 let answer: unknown;
 let calls: number;
+/** The system prompt of the last plan call. */
+let planSystem: string;
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "receipt-ask-"));
@@ -27,8 +29,9 @@ beforeEach(async () => {
   answer = { answer: "" };
   calls = 0;
   let n = 0;
-  const chat: ChatFn = async (_messages, format) => {
+  const chat: ChatFn = async (messages, format) => {
     calls++;
+    if ("metric" in ((format as { properties?: object }).properties ?? {})) planSystem = messages[0].content;
     const isPlan = "metric" in ((format as { properties?: object }).properties ?? {});
     const value = isPlan ? plan : answer;
     if (value instanceof Error) throw value;
@@ -112,6 +115,23 @@ describe("POST /api/ask", () => {
       .toEqual(["Groceries"]);
   });
 
+  it("matches a kind of store against the user's own store names, and only those", async () => {
+    plan = { metric: "total", group_by: "merchant", period: "all_time", store_kind: "coffee shop",
+      merchants: ["Blue Bottle Coffee", "Made Up Cafe"], sort: "highest", limit: 5 };
+    const res = await ask("which coffee shop did I spend the most at?").expect(200);
+    expect(planSystem).toContain('["Blue Bottle Coffee","Corner Hardware","Maple Street Market"]');
+    expect(res.body.plan.merchants).toEqual(["Blue Bottle Coffee"]); // the made-up store is dropped
+    expect(res.body.rows).toEqual([{ label: "Blue Bottle Coffee", total: 16.85, count: 2, average: 8.43 }]);
+    expect(res.body.description).toContain("Coffee shop: Blue Bottle Coffee");
+  });
+
+  it("finds nothing when no store is that kind, instead of everything", async () => {
+    plan = { metric: "total", period: "all_time", store_kind: "gas station", merchants: [] };
+    const res = await ask("how much on gas stations?").expect(200);
+    expect(res.body.rows).toEqual([]);
+    expect(res.body.answer).toBe("I didn't find any receipts at any “gas station”.");
+  });
+
   it("skips the answer step when nothing matches", async () => {
     plan = { metric: "total", period: "all_time", merchant: "Nowhere Inc" };
     const res = await ask("how much at nowhere?").expect(200);
@@ -142,7 +162,7 @@ describe("normalizePlan", () => {
       "2026-12-04",
     );
     expect(understood).toBe(true);
-    expect(p).toEqual({ metric: "total", group_by: "none", start: null, end: null, category: null, exclude_categories: [], merchant: null, item: null, sort: "highest", limit: 50 });
+    expect(p).toEqual({ metric: "total", group_by: "none", start: null, end: null, category: null, exclude_categories: [], merchant: null, store_kind: null, merchants: [], item: null, sort: "highest", limit: 50 });
   });
 
   it("only filters by Other when the question says other", () => {
@@ -187,5 +207,7 @@ describe("amountsCheckOut", () => {
     expect(amountsCheckOut("You spent $1,234.50, about $617.25 each.", rows, [])).toBe(true);
     expect(amountsCheckOut("You spent 2 times.", rows, [])).toBe(true);
     expect(amountsCheckOut("You spent $1,234.", rows, [])).toBe(false);
+    expect(amountsCheckOut("That's 100% of your spending: $1,234.50.", rows, [])).toBe(false);
+    expect(amountsCheckOut("About 40 percent went to rent.", rows, [])).toBe(false);
   });
 });

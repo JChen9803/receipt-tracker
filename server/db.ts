@@ -48,6 +48,8 @@ export interface NewReceipt {
 export interface ReceiptFilters extends ReceiptQuery {
   /** Merchant name contains this. */
   merchant?: string | null;
+  /** Merchant is exactly one of these. An empty list matches nothing; null or undefined means any. */
+  merchants?: string[] | null;
   /** A line item's name contains this. */
   item?: string | null;
   sort?: AskSort | null;
@@ -152,6 +154,14 @@ export class ReceiptDb {
       }));
   }
 
+  /** Distinct store names, most-visited first. */
+  merchantNames(limit: number): string[] {
+    return (this.db.prepare(
+      `SELECT merchant FROM receipts WHERE merchant IS NOT NULL AND trim(merchant) != ''
+       GROUP BY merchant ORDER BY COUNT(*) DESC, merchant ASC LIMIT ?`,
+    ).all(limit) as Row[]).map((r) => String(r.merchant));
+  }
+
   countReceipts(): ReceiptCounts {
     const row = this.db.prepare(
       `SELECT COUNT(*) AS total,
@@ -242,6 +252,10 @@ function filterSql(query: ReceiptFilters): { where: string; args: SQLInputValue[
   }
   const merchant = query.merchant?.trim();
   if (merchant) { parts.push("merchant LIKE ? ESCAPE '!'"); args.push(likeArg(merchant)); }
+  if (query.merchants) {
+    parts.push(query.merchants.length ? `merchant IN (${query.merchants.map(() => "?").join(", ")})` : "0 = 1");
+    args.push(...query.merchants);
+  }
   const item = query.item?.trim();
   if (item) {
     // Items are stored as JSON; match only item names, not prices or keys.

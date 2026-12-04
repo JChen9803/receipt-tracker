@@ -122,6 +122,9 @@ export interface AskPlan {
   /** "excluding utilities", "not counting travel". */
   exclude_categories: Category[];
   merchant: string | null;
+  /** A kind of store the question asks about ("coffee shop"), with the user's stores the model matched to it. */
+  store_kind: string | null;
+  merchants: string[];
   item: string | null;
   sort: AskSort;
   limit: number;
