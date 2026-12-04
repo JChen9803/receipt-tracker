@@ -338,15 +338,15 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 }
 /* The logo and the Ask button have round corners, so a flat cap would float above them. Instead a
    band of snow follows the curve: a thick top border on a box with the same corner radius thins out
-   to nothing down each side. It sits mostly on the element (--cap-overlap), so it shows white on blue. */
-.snowy .brand-mark { --cap-radius: 8px; --cap-thick: 6px; --cap-overlap: 5px; }
-.snowy .ask-fab { --cap-radius: 24px; --cap-thick: 8px; --cap-overlap: 6px; }
+   to nothing down each side. Its outer edge sits 1px outside the element's own edge at every depth,
+   and the band grows downward onto the element, so no blue ever shows above the snow. */
+.snowy .brand-mark { --cap-radius: 8px; --cap-thick: 6px; }
+.snowy .ask-fab { --cap-radius: 24px; --cap-thick: 8px; }
 .snowy :is(.ask-fab, .brand-mark)::before {
-  left: 0; right: 0; bottom: auto; height: var(--cap-radius);
-  top: calc(var(--cap-overlap) - var(--cap-thick) * var(--snow-depth));
+  inset: -1px -1px auto; height: calc(var(--cap-radius) + 1px);
   background: none; transform: none; border-top: calc(var(--cap-thick) * var(--snow-depth)) solid var(--snow-color);
-  border-radius: var(--cap-radius) var(--cap-radius) 0 0; filter: drop-shadow(0 -0.5px 0.5px var(--snow-edge));
-  transition: border-top-width 4s ease-out, top 4s ease-out;
+  border-radius: calc(var(--cap-radius) + 1px) calc(var(--cap-radius) + 1px) 0 0;
+  filter: drop-shadow(0 -0.5px 0.5px var(--snow-edge)); transition: border-top-width 4s ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
   .snowy :is(.stat, .btn.primary, .ask-fab, .brand-mark)::before { transition: none; }
