@@ -73,7 +73,7 @@ input, select, button, textarea { font: inherit; color: inherit; }
 .dot.ready { background: var(--success); } .dot.fallback { background: #d69a1f; } .dot.unavailable { background: var(--danger); }
 
 /* Fills the space beside the sidebar, centred, up to a comfortable reading width on very wide screens. */
-.main { min-width: 0; width: 100%; max-width: 1440px; margin: 0 auto; padding: 24px 40px 48px; }
+.main { min-width: 0; width: 100%; max-width: 1440px; margin: 0 auto; padding: 24px 40px 96px; }
 .page-head { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; min-height: 40px; }
 .page-head .spacer { flex: 1; }
 
@@ -164,7 +164,9 @@ button.chip.active { background: var(--primary); color: var(--on-primary); }
 /* ---------- review screen ---------- */
 .review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 20px; align-items: start; }
 .receipt-image { display: block; padding: 12px; background: var(--fill); border-radius: var(--radius-lg); }
-.receipt-image img { display: block; width: 100%; height: auto; border-radius: 6px; }
+/* The whole receipt fits in the window (below the page title), however long it is; click it for full size. */
+.receipt-image img { display: block; max-width: 100%; max-height: calc(100vh - 160px); width: auto; height: auto;
+  margin: 0 auto; border-radius: 6px; }
 .summary { display: flex; align-items: center; gap: 12px; }
 .summary .thumb { display: none; }
 .summary-total { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
@@ -197,6 +199,42 @@ details.raw pre { white-space: pre-wrap; background: var(--fill); padding: 10px;
 .kv dd { margin: 0; word-break: break-word; }
 code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
 
+/* ---------- ask (floating button + panel on every page) ---------- */
+.ask-fab { position: fixed; z-index: 45; right: 24px; bottom: 24px; width: 52px; height: 52px; border-radius: 50%; border: 0;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  background: var(--primary); color: var(--on-primary); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); }
+.ask-fab:hover { opacity: 0.9; }
+.ask-panel { position: fixed; z-index: 46; right: 24px; bottom: 24px; width: min(440px, calc(100vw - 48px));
+  height: min(680px, calc(100vh - 48px)); display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.24); }
+.ask-panel-head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.ask-panel-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px; }
+.ask-empty { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 24px 4px 8px; }
+.ask-empty h2 { margin: 0; font-size: 17px; }
+.ask-empty p { margin: 0; }
+.ask-suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.ask-suggestions .chip { height: auto; min-height: 32px; padding: 6px 14px; font-size: 13px; white-space: normal; text-align: left; }
+.ask-thread { display: grid; gap: 16px; }
+.ask-turn { display: grid; gap: 8px; }
+.ask-question { justify-self: end; max-width: 85%; margin: 0; padding: 8px 14px; border-radius: 16px 16px 4px 16px;
+  background: var(--primary); color: var(--on-primary); }
+.ask-answer { padding: 12px 14px; border-radius: 4px 16px 16px 16px; background: var(--fill); }
+.ask-answer p { margin: 0; }
+.ask-answer .chip { background: var(--surface); }
+.ask-answer .hbar-track { background: var(--surface); }
+.ask-answer .row { grid-template-columns: 36px minmax(0, 1fr) auto; }
+.ask-answer .row .chip { display: none; }
+.ask-answer .avatar { background: var(--surface); }
+.ask-text { font-size: 15px; line-height: 1.5; white-space: pre-line; }
+.ask-details { margin-top: 12px; }
+.ask-details summary { cursor: pointer; font-size: 13px; color: var(--text-2); padding: 4px 0; }
+.ask-form { display: flex; align-items: center; gap: 8px; margin: 0 12px 12px; padding: 6px 6px 6px 14px;
+  border: 1px solid var(--line-strong); border-radius: 99px; background: var(--surface); }
+.ask-form:focus-within { border-color: var(--accent); }
+.ask-form input { flex: 1; min-width: 0; height: 36px; border: 0; outline: none; background: transparent; font-size: 15px; }
+.ask-form .send { border-radius: 50%; background: var(--primary); color: var(--on-primary); }
+.ask-form .send:disabled { opacity: 0.35; cursor: default; }
+
 /* ---------- desktop/phone switches ---------- */
 .phone-only { display: none !important; }
 .camera-only { display: none !important; }
@@ -215,7 +253,7 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 @media (max-width: 760px) {
   .app { grid-template-columns: minmax(0, 1fr); }
   .sidebar { display: none; }
-  .main { padding: 16px 16px calc(80px + env(safe-area-inset-bottom)); }
+  .main { padding: 16px 16px calc(140px + env(safe-area-inset-bottom)); } /* room for the tab bar and Ask button */
   .desktop-only { display: none !important; }
   .phone-only { display: revert !important; }
   .page-head { margin-bottom: 14px; }
@@ -240,5 +278,9 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
   .kv { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .kv dd { margin-bottom: 8px; }
   .progress-toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .ask-fab { right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .ask-fab.hide-on-phone { display: none; }
+  .ask-panel { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .ask-form input { font-size: 16px; } /* 16px stops iOS zooming in on focus */
   .headline { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
 }

@@ -1,6 +1,6 @@
 /** Typed wrappers around the JSON API in server/app.ts. */
 import type {
-  ApiError, ParserStatus, Receipt, ReceiptCounts, ReceiptQuery, ReceiptUpdate, SummaryGroup, SummaryRow, UploadResult,
+  ApiError, AskResult, ParserStatus, Receipt, ReceiptCounts, ReceiptQuery, ReceiptUpdate, SummaryGroup, SummaryRow, UploadResult,
 } from "../../shared/types.ts";
 
 export class ApiRequestError extends Error {
@@ -43,6 +43,12 @@ export const api = {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+    }),
+  ask: (question: string) =>
+    request<AskResult>("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
     }),
   remove: (id: number) => request<void>(`/api/receipts/${id}`, { method: "DELETE" }),
 };

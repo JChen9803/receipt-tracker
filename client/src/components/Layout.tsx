@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { useApp } from "../appState.tsx";
 import { FlashMessages } from "../flash.tsx";
+import { AskAssistant } from "./AskAssistant.tsx";
 
 const NAV = [
   { to: "/", label: "Dashboard", phoneLabel: "Home", icon: IconLayoutDashboard, phoneIcon: IconHome, end: true },
@@ -55,6 +56,8 @@ export function Layout({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
+
+      <AskAssistant />
     </div>
   );
 }

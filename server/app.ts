@@ -6,9 +6,11 @@ import { basename, extname, join } from "node:path";
 import express, { type ErrorRequestHandler, type Request } from "express";
 import multer from "multer";
 import { isCategory, type ParserStatus, type ReceiptQuery, type ReceiptUpdate, type UploadResult } from "../shared/types.ts";
+import { Assistant, AssistantUnavailableError, type ChatFn, MAX_QUESTION_LENGTH } from "./assistant.ts";
 import { categorize, rememberCorrection } from "./categorize.ts";
 import { isSummaryGroup, ReceiptDb } from "./db.ts";
 import { getParser, type ParsedReceipt, type ReceiptParser } from "./parsers/index.ts";
+import { chatJson, ollamaConfig } from "./parsers/ollama.ts";
 import { isValidDate, parseMoney } from "./validate.ts";
 
 export const ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"]);
@@ -18,12 +20,16 @@ export interface AppConfig {
   dbPath: string;
   uploadDir: string;
   parser?: ReceiptParser;
+  /** The model the assistant talks to. Defaults to Ollama (OLLAMA_HOST / OLLAMA_MODEL). */
+  assistantChat?: ChatFn;
 }
 
 export function createApp(config: AppConfig) {
   mkdirSync(config.uploadDir, { recursive: true });
   const db = new ReceiptDb(config.dbPath);
   const parser = config.parser ?? getParser();
+  const ollama = ollamaConfig({ timeoutMs: 120_000 });
+  const assistant = new Assistant(db, config.assistantChat ?? ((messages, format) => chatJson(ollama, messages, format)));
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
 
   const app = express();
@@ -120,6 +126,22 @@ export function createApp(config: AppConfig) {
     const image = db.deleteReceipt(Number(req.params.id));
     if (image) await unlink(join(config.uploadDir, basename(image))).catch(() => {});
     res.status(204).end();
+  });
+
+  // ---------- assistant ----------
+  app.post("/api/ask", async (req, res) => {
+    const question = typeof req.body?.question === "string" ? req.body.question.trim() : "";
+    if (!question) return void res.status(400).json({ error: "Type a question first." });
+    if (question.length > MAX_QUESTION_LENGTH) {
+      return void res.status(400).json({ error: `Keep questions under ${MAX_QUESTION_LENGTH} characters.` });
+    }
+    try {
+      res.json(await assistant.ask(question));
+    } catch (err) {
+      if (!(err instanceof AssistantUnavailableError)) throw err;
+      console.error("assistant unavailable", err.message);
+      res.status(503).json({ error: "The local model isn't reachable right now, so questions can't be answered. Check Settings for its status." });
+    }
   });
 
   // ---------- analytics ----------

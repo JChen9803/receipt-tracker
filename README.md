@@ -60,6 +60,7 @@ upload -> parser (image -> structured data) -> categorizer -> SQLite -> review s
 | JSON API | `server/app.ts` | Express 5. `GET/POST /api/receipts`, `GET/PATCH/DELETE /api/receipts/:id`, `/api/summary?group=month|category|merchant` |
 | Storage | `server/db.ts` | SQLite via `node:sqlite` |
 | Parsers | `server/parsers/` | `ollama` (local vision model, JSON schema output, default with OCR fallback), `ocr` (tesseract.js + regex) |
+| Ask (assistant) | `server/assistant.ts` | `POST /api/ask`. The local model turns a question into a plan (metric, grouping, dates, filters) as JSON; the server checks it and runs fixed, parameterized SQL. The model then words the answer, and any dollar amount that isn't in the results gets the answer replaced by a computed one |
 | Categorization | `server/categorize.ts` | Learned merchant rules, then keywords in the merchant name, then the model's guess, then keywords in the receipt text |
 | Frontend | `client/src/` | React + React Router + Chart.js. `api.ts` is the typed API client |
 | Shared types | `shared/types.ts` | `Receipt`, `SummaryRow`, `CATEGORIES`, used by both sides |
@@ -72,7 +73,7 @@ upload -> parser (image -> structured data) -> categorizer -> SQLite -> review s
 
 - [ ] Evaluation script: run both parsers on labeled receipts (SROIE / CORD datasets) and report field-level accuracy
 - [ ] Login so each user only sees their own receipts
-- [ ] Budgets per category, CSV export, natural-language questions over the analytics endpoints
+- [ ] Budgets per category, CSV export
 - [ ] Deploy (Render / Fly.io / Hugging Face Spaces)
 
 ## Privacy

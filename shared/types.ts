@@ -102,3 +102,52 @@ export interface ReceiptCounts {
   needs_review: number;
   confirmed: number;
 }
+
+// ---------- assistant ("Ask") ----------
+
+export const ASK_METRICS = ["total", "count", "average", "list"] as const;
+export const ASK_GROUPS = ["none", "category", "merchant", "month"] as const;
+export const ASK_SORTS = ["highest", "lowest", "newest", "oldest"] as const;
+export type AskMetric = (typeof ASK_METRICS)[number];
+export type AskGroup = (typeof ASK_GROUPS)[number];
+export type AskSort = (typeof ASK_SORTS)[number];
+
+/** What the model understood the question to ask for. The server runs it; the model never writes SQL. */
+export interface AskPlan {
+  metric: AskMetric;
+  group_by: AskGroup;
+  start: string | null;
+  end: string | null;
+  category: Category | null;
+  /** "excluding utilities", "not counting travel". */
+  exclude_categories: Category[];
+  merchant: string | null;
+  /** A kind of store the question asks about ("coffee shop"), with the user's stores the model matched to it. */
+  store_kind: string | null;
+  merchants: string[];
+  item: string | null;
+  sort: AskSort;
+  limit: number;
+}
+
+export interface AskRow {
+  label: string;
+  total: number;
+  count: number;
+  average: number;
+}
+
+export interface AskResult {
+  question: string;
+  answer: string;
+  /** "model": written by the local model and every dollar amount checked against the data.
+   * "computed": the model's wording didn't check out (or wasn't needed), so the server wrote it. */
+  answered_by: "model" | "computed";
+  /** False when the question isn't about receipts or spending. */
+  understood: boolean;
+  plan: AskPlan;
+  /** The plan in words, e.g. "Total spent · Dining · Nov 1 – Nov 30, 2026". */
+  description: string[];
+  rows: AskRow[];
+  receipts: Receipt[];
+}
