@@ -197,6 +197,28 @@ details.raw pre { white-space: pre-wrap; background: var(--fill); padding: 10px;
 .kv dd { margin: 0; word-break: break-word; }
 code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
 
+/* ---------- ask ---------- */
+.ask { max-width: 760px; }
+.ask-empty { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 40px 0 24px; }
+.ask-empty h2 { margin: 6px 0 0; font-size: 18px; }
+.ask-empty p { max-width: 440px; margin: 0; }
+.ask-suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.ask-suggestions .chip { height: 32px; padding: 0 14px; font-size: 13px; }
+.ask-thread { display: grid; gap: 18px; }
+.ask-turn { display: grid; gap: 8px; }
+.ask-question { justify-self: end; max-width: 85%; margin: 0; padding: 8px 14px; border-radius: 16px 16px 4px 16px;
+  background: var(--primary); color: var(--on-primary); }
+.ask-answer p { margin: 0; }
+.ask-text { font-size: 15px; line-height: 1.5; white-space: pre-line; }
+.ask-details { margin-top: 12px; }
+.ask-details summary { cursor: pointer; font-size: 13px; color: var(--text-2); padding: 4px 0; }
+.ask-form { position: sticky; bottom: 16px; display: flex; align-items: center; gap: 8px; margin-top: 20px; padding: 6px 6px 6px 14px;
+  border: 1px solid var(--line-strong); border-radius: 99px; background: var(--surface); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06); }
+.ask-form:focus-within { border-color: var(--accent); }
+.ask-form input { flex: 1; min-width: 0; height: 36px; border: 0; outline: none; background: transparent; font-size: 15px; }
+.ask-form .send { border-radius: 50%; background: var(--primary); color: var(--on-primary); }
+.ask-form .send:disabled { opacity: 0.35; cursor: default; }
+
 /* ---------- desktop/phone switches ---------- */
 .phone-only { display: none !important; }
 .camera-only { display: none !important; }
@@ -240,5 +262,8 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
   .kv { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .kv dd { margin-bottom: 8px; }
   .progress-toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .ask-form { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .ask-form input { font-size: 16px; } /* 16px stops iOS zooming in on focus */
+  .tab { padding: 4px 6px; }
   .headline { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
 }

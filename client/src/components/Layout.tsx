@@ -1,4 +1,4 @@
-import { IconChartPie, IconHome, IconLayoutDashboard, IconList, IconReceipt, IconSettings } from "@tabler/icons-react";
+import { IconChartPie, IconHome, IconLayoutDashboard, IconList, IconReceipt, IconSettings, IconSparkles } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { useApp } from "../appState.tsx";
@@ -8,6 +8,7 @@ const NAV = [
   { to: "/", label: "Dashboard", phoneLabel: "Home", icon: IconLayoutDashboard, phoneIcon: IconHome, end: true },
   { to: "/receipts", label: "Receipts", icon: IconList, badge: true },
   { to: "/insights", label: "Insights", icon: IconChartPie },
+  { to: "/ask", label: "Ask", icon: IconSparkles },
   { to: "/settings", label: "Settings", icon: IconSettings },
 ] as const;
 

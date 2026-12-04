@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import {
-  type Category, isReviewField, type LineItem, type Receipt, type ReceiptQuery, type ReceiptStatus,
+  type AskGroup, type AskRow, type AskSort, type Category, isReviewField, type LineItem, type Receipt, type ReceiptQuery, type ReceiptStatus,
   type ReceiptCounts, type ReviewField, type SummaryGroup, type SummaryRow,
 } from "../shared/types.ts";
 
@@ -113,23 +113,32 @@ export class ReceiptDb {
   }
 
   listReceipts(query: ReceiptQuery = {}): Receipt[] {
-    let sql = "SELECT * FROM receipts WHERE 1=1";
-    const args: SQLInputValue[] = [];
-    if (query.start) { sql += " AND date >= ?"; args.push(query.start); }
-    if (query.end) { sql += " AND date <= ?"; args.push(query.end); }
-    if (query.status) { sql += " AND status = ?"; args.push(query.status); }
-    if (query.category) { sql += " AND category = ?"; args.push(query.category); }
-    const q = query.q?.trim();
-    if (q) {
-      // Plain LIKE search over merchant, line items (stored as JSON text) and the total.
-      // "!" escapes LIKE wildcards, so searching "50%" means the text "50%".
-      const like = `%${q.replace(/[!%_]/g, (c) => `!${c}`)}%`;
-      sql += " AND (merchant LIKE ? ESCAPE '!' OR items LIKE ? ESCAPE '!' OR printf('%.2f', total) LIKE ? ESCAPE '!')";
-      args.push(like, like, like);
-    }
-    sql += " ORDER BY COALESCE(date, created_at) DESC, id DESC";
+    const { where, args } = filterSql(query);
+    let sql = `SELECT * FROM receipts WHERE ${where} ORDER BY ${LIST_ORDER[query.sort ?? "newest"]}`;
     if (query.limit && query.limit > 0) { sql += " LIMIT ?"; args.push(Math.floor(query.limit)); }
     return (this.db.prepare(sql).all(...args) as Row[]).map(toReceipt);
+  }
+
+  /** Total, count and average spent, overall (group "none") or per category, merchant or month.
+   * Only receipts with a total count. Used by the assistant. */
+  spendBy(group: AskGroup, filters: ReceiptQuery, sort: AskSort, limit: number): AskRow[] {
+    const { where, args } = filterSql(filters);
+    const expr = group === "none" ? "'All'" : GROUP_EXPRS[group];
+    const order = sort === "lowest" ? "total ASC"
+      : sort === "oldest" && group === "month" ? "label ASC"
+      : sort === "newest" && group === "month" ? "label DESC"
+      : "total DESC";
+    const sql = `SELECT ${expr} AS label, ROUND(SUM(total), 2) AS total, COUNT(*) AS count, ROUND(AVG(total), 2) AS average
+                 FROM receipts WHERE total IS NOT NULL ${group === "month" ? "AND date IS NOT NULL" : ""} AND ${where}
+                 GROUP BY ${expr} ORDER BY ${order}, label ASC LIMIT ?`;
+    return (this.db.prepare(sql).all(...args, Math.max(1, Math.floor(limit))) as Row[])
+      .filter((r) => Number(r.count) > 0)
+      .map((r) => ({
+        label: r.label === null || r.label === undefined ? "Unknown" : String(r.label),
+        total: Number(r.total),
+        count: Number(r.count),
+        average: Number(r.average),
+      }));
   }
 
   countReceipts(): ReceiptCounts {
@@ -189,6 +198,42 @@ export class ReceiptDb {
       count: Number(r.count),
     }));
   }
+}
+
+const LIST_ORDER: Record<AskSort, string> = {
+  newest: "COALESCE(date, created_at) DESC, id DESC",
+  oldest: "COALESCE(date, created_at) ASC, id ASC",
+  highest: "total IS NULL, total DESC, id DESC",
+  lowest: "total IS NULL, total ASC, id DESC",
+};
+
+/** "!" escapes LIKE wildcards, so searching "50%" means the text "50%". */
+const likeArg = (s: string) => `%${s.replace(/[!%_]/g, (c) => `!${c}`)}%`;
+
+/** WHERE clause for ReceiptQuery filters. Values are always bound parameters, never SQL text. */
+function filterSql(query: ReceiptQuery): { where: string; args: SQLInputValue[] } {
+  const parts = ["1=1"];
+  const args: SQLInputValue[] = [];
+  if (query.start) { parts.push("date >= ?"); args.push(query.start); }
+  if (query.end) { parts.push("date <= ?"); args.push(query.end); }
+  if (query.status) { parts.push("status = ?"); args.push(query.status); }
+  if (query.category) { parts.push("category = ?"); args.push(query.category); }
+  const q = query.q?.trim();
+  if (q) {
+    // Plain LIKE search over merchant, line items (stored as JSON text) and the total.
+    const like = likeArg(q);
+    parts.push("(merchant LIKE ? ESCAPE '!' OR items LIKE ? ESCAPE '!' OR printf('%.2f', total) LIKE ? ESCAPE '!')");
+    args.push(like, like, like);
+  }
+  const merchant = query.merchant?.trim();
+  if (merchant) { parts.push("merchant LIKE ? ESCAPE '!'"); args.push(likeArg(merchant)); }
+  const item = query.item?.trim();
+  if (item) {
+    // Items are stored as JSON; match only item names, not prices or keys.
+    parts.push("EXISTS (SELECT 1 FROM json_each(receipts.items) WHERE json_extract(value, '$.name') LIKE ? ESCAPE '!')");
+    args.push(likeArg(item));
+  }
+  return { where: parts.join(" AND "), args };
 }
 
 function toReceipt(row: Row): Receipt {

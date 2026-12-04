@@ -53,47 +53,64 @@ Use null for anything you can't read. Don't guess numbers.`;
 export interface OllamaOptions {
   host?: string;
   model?: string;
-  /** How long to wait for one receipt. The first request also loads the model. */
+  /** How long to wait for one request. The first request also loads the model. */
   timeoutMs?: number;
+}
+
+export interface OllamaConfig {
+  host: string;
+  model: string;
+  timeoutMs: number;
+}
+
+/** Settings from options, then the OLLAMA_* environment variables, then defaults. */
+export function ollamaConfig(options: OllamaOptions = {}): OllamaConfig {
+  let host = (options.host ?? process.env.OLLAMA_HOST ?? DEFAULT_OLLAMA_HOST).replace(/\/+$/, "");
+  if (!/^https?:\/\//.test(host)) host = `http://${host}`; // OLLAMA_HOST is often "host:port"
+  return {
+    host,
+    model: options.model ?? process.env.OLLAMA_MODEL ?? DEFAULT_OLLAMA_MODEL,
+    timeoutMs: options.timeoutMs ?? Number(process.env.OLLAMA_TIMEOUT_MS ?? 180_000),
+  };
+}
+
+export interface ChatMessage {
+  role: "system" | "user";
+  content: string;
+  images?: string[];
+}
+
+/** One non-streaming chat call whose reply must be JSON matching `format` (a JSON schema). */
+export async function chatJson(config: OllamaConfig, messages: ChatMessage[], format: object): Promise<unknown> {
+  const res = await fetch(`${config.host}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(config.timeoutMs),
+    body: JSON.stringify({ model: config.model, stream: false, think: false, format, options: { temperature: 0 }, messages }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { message?: { content?: string }; error?: string };
+  if (!res.ok) throw new Error(`Ollama returned ${res.status}: ${body.error ?? "unknown error"}`);
+  try {
+    return JSON.parse(body.message?.content ?? "");
+  } catch {
+    throw new Error(`Ollama model ${config.model} didn't return valid JSON.`);
+  }
 }
 
 export class OllamaParser implements ReceiptParser {
   readonly name = "ollama";
-  readonly host: string;
-  readonly model: string;
-  private timeoutMs: number;
+  private config: OllamaConfig;
 
   constructor(options: OllamaOptions = {}) {
-    this.host = (options.host ?? process.env.OLLAMA_HOST ?? DEFAULT_OLLAMA_HOST).replace(/\/+$/, "");
-    if (!/^https?:\/\//.test(this.host)) this.host = `http://${this.host}`; // OLLAMA_HOST is often "host:port"
-    this.model = options.model ?? process.env.OLLAMA_MODEL ?? DEFAULT_OLLAMA_MODEL;
-    this.timeoutMs = options.timeoutMs ?? Number(process.env.OLLAMA_TIMEOUT_MS ?? 180_000);
+    this.config = ollamaConfig(options);
   }
+
+  get host(): string { return this.config.host; }
+  get model(): string { return this.config.model; }
 
   async parse(imagePath: string): Promise<ParsedReceipt> {
     const image = await prepareImage(imagePath);
-    const res = await fetch(`${this.host}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(this.timeoutMs),
-      body: JSON.stringify({
-        model: this.model,
-        stream: false,
-        think: false,
-        format: RECEIPT_SCHEMA,
-        options: { temperature: 0 },
-        messages: [{ role: "user", content: PROMPT, images: [image.toString("base64")] }],
-      }),
-    });
-    const body = (await res.json().catch(() => ({}))) as { message?: { content?: string }; error?: string };
-    if (!res.ok) throw new Error(`Ollama returned ${res.status}: ${body.error ?? "unknown error"}`);
-    const content = body.message?.content ?? "";
-    let answer: unknown;
-    try {
-      answer = JSON.parse(content);
-    } catch {
-      throw new Error(`Ollama model ${this.model} didn't return valid JSON.`);
-    }
+    const answer = await chatJson(this.config, [{ role: "user", content: PROMPT, images: [image.toString("base64")] }], RECEIPT_SCHEMA);
     return normalizeAnswer(answer, `Read by ${this.model} (Ollama)\n\n${JSON.stringify(answer, null, 2)}`);
   }
 
