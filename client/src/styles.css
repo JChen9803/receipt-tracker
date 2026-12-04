@@ -229,10 +229,14 @@ details.raw pre { white-space: pre-wrap; background: var(--fill); padding: 10px;
 code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
 
 /* ---------- ask (floating button + panel on every page) ---------- */
-.ask-fab { position: fixed; z-index: 45; right: 24px; bottom: 24px; height: 48px; padding: 0 20px 0 16px; border-radius: 99px; border: 0;
+.ask-fab { position: fixed; z-index: 45; right: 24px; bottom: 24px; height: 48px; padding: 0 20px 0 15px; border-radius: 99px;
   display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font-size: 15px; font-weight: 600;
-  background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); }
-.ask-fab:hover { opacity: 0.9; }
+  background: var(--surface); color: var(--text); border: 1px solid var(--line-strong); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16); }
+.ask-fab:hover { background: var(--fill); }
+/* The three-star sparkle on the Ask button: blue, mint and gold. */
+.sparkle .s1 { fill: #378add; }
+.sparkle .s2 { fill: #5dcaa5; }
+.sparkle .s3 { fill: #ef9f27; }
 .ask-panel { position: fixed; z-index: 46; right: 24px; bottom: 24px; width: min(440px, calc(100vw - 48px));
   height: min(680px, calc(100vh - 48px)); display: flex; flex-direction: column; overflow: hidden;
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.24); }

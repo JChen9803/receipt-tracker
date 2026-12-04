@@ -35,6 +35,19 @@ function loadTurns(): Turn[] {
   }
 }
 
+const STAR = "M12 1C12 7.5 16.5 12 23 12C16.5 12 12 16.5 12 23C12 16.5 7.5 12 1 12C7.5 12 12 7.5 12 1Z";
+
+/** Three four-point stars, each its own color (see .sparkle in styles.css). */
+function Sparkle({ size }: { size: number }) {
+  return (
+    <svg className="sparkle" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path className="s1" d={STAR} transform="translate(0 5) scale(0.72)" />
+      <path className="s2" d={STAR} transform="translate(13 1) scale(0.42)" />
+      <path className="s3" d={STAR} transform="translate(15.5 15) scale(0.3)" />
+    </svg>
+  );
+}
+
 export function AskAssistant() {
   const { status } = useApp();
   const { pathname } = useLocation();
@@ -102,7 +115,7 @@ export function AskAssistant() {
           aria-label="Ask about your spending"
           title="Ask about your spending"
         >
-          {busy ? <span className="spinner" aria-hidden="true" /> : <IconSparkles size={20} aria-hidden="true" />}
+          {busy ? <span className="spinner" aria-hidden="true" /> : <Sparkle size={22} />}
           <span className="ask-fab-label" aria-hidden="true">Ask</span>
         </button>
       )}
