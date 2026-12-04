@@ -33,7 +33,7 @@ export function categoryColor(name: string): string {
   return CATEGORY_COLORS[name as Category] ?? CATEGORY_COLORS.Other;
 }
 
-export function categoryIcon(name: string): Icon {
+function categoryIcon(name: string): Icon {
   return CATEGORY_ICONS[name as Category] ?? CATEGORY_ICONS.Other;
 }
 

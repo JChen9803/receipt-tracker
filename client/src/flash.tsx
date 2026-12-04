@@ -1,7 +1,7 @@
 /** Flash messages ("Saved.", "That receipt was already uploaded.") that survive a page change. */
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
 
-export type FlashKind = "ok" | "error";
+type FlashKind = "ok" | "error";
 interface Flash { id: number; kind: FlashKind; text: string }
 
 interface FlashApi {

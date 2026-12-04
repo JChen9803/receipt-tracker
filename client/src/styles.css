@@ -44,7 +44,6 @@ input, select, button, textarea { font: inherit; color: inherit; }
 .btn:hover { background: var(--fill); text-decoration: none; }
 .btn.primary { background: var(--primary); color: var(--on-primary); border-color: transparent; }
 .btn.primary:hover { opacity: 0.88; }
-.btn.danger { color: var(--danger); }
 .btn.large { height: 46px; font-size: 15px; border-radius: var(--radius-lg); width: 100%; }
 .btn:disabled { opacity: 0.55; cursor: progress; }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px;
@@ -128,8 +127,6 @@ input, select, button, textarea { font: inherit; color: inherit; }
        padding: 10px 8px; margin: 0 -8px; border-radius: var(--radius); color: var(--text); }
 .row + .row { border-top: 1px solid var(--line); }
 .row:hover { background: var(--fill); text-decoration: none; }
-.avatar { width: 36px; height: 36px; border-radius: 10px; background: var(--fill); color: var(--text-2);
-          display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
 .row-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-sub { font-size: 12px; color: var(--text-3); }
 .review-pill { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 99px; font-size: 11px; font-weight: 500;
@@ -250,7 +247,6 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .ask-answer .hbar-track { background: var(--surface); }
 .ask-answer .row { grid-template-columns: 36px minmax(0, 1fr) auto; }
 .ask-answer .row .chip { display: none; }
-.ask-answer .avatar { background: var(--surface); }
 .ask-text { font-size: 15px; line-height: 1.5; white-space: pre-line; }
 .ask-details { margin-top: 12px; }
 .ask-details summary { cursor: pointer; font-size: 13px; color: var(--text-2); padding: 4px 0; }
