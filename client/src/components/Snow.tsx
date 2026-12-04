@@ -26,7 +26,8 @@ export function useSeasonalEffects(): [boolean, (on: boolean) => void] {
 
 export const isSnowSeason = (date = new Date()) => date.getMonth() === 11;
 
-const SNOW_STARTED_KEY = "snow-started";
+/** When this page loaded. The piles grow from here, so a reload starts them over. */
+const PAGE_LOADED = Date.now();
 const MAX_DEPTH = 4;
 const DEPTH_STEP_MS = 20_000;
 
@@ -40,14 +41,13 @@ export function Snow() {
   const active = enabled && isSnowSeason();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // The piles grow in steps (data-snow="1" to "4") over the first minute or so of this browser
-  // session. Steps rather than one long CSS animation, so a card that mounts later (after
+  // The piles grow in steps (data-snow="1" to "4") over the first minute or so after the page
+  // loads. Steps rather than one long CSS animation, so a card that mounts later (after
   // changing pages) shows the current depth instead of starting from nothing.
   useEffect(() => {
     if (!active) return;
     const root = document.documentElement;
-    const started = Number(sessionStorage.getItem(SNOW_STARTED_KEY)) || Date.now();
-    sessionStorage.setItem(SNOW_STARTED_KEY, String(started));
+    const started = PAGE_LOADED;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const update = () => {
       const depth = reduced ? MAX_DEPTH : Math.min(MAX_DEPTH, 1 + Math.floor((Date.now() - started) / DEPTH_STEP_MS));
