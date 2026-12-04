@@ -16,24 +16,30 @@ const RECEIPTS: Partial<ParsedReceipt>[] = [
 
 let dir: string;
 let server: ReturnType<typeof createApp>;
-/** Each test sets what the fake model returns for the plan call and the answer call. */
+/** Each test sets what the fake model returns for the plan, store-matching and answer calls. */
 let plan: unknown;
+let storeMatch: unknown;
 let answer: unknown;
 let calls: number;
-/** The system prompt of the last plan call. */
+/** What the last calls sent: the plan's system prompt, and the store-matching call's messages and schema. */
 let planSystem: string;
+let matchSent: { system: string; user: string; format: object } | null;
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "receipt-ask-"));
   plan = {};
+  storeMatch = { matches: [] };
+  matchSent = null;
   answer = { answer: "" };
   calls = 0;
   let n = 0;
   const chat: ChatFn = async (messages, format) => {
     calls++;
-    if ("metric" in ((format as { properties?: object }).properties ?? {})) planSystem = messages[0].content;
-    const isPlan = "metric" in ((format as { properties?: object }).properties ?? {});
-    const value = isPlan ? plan : answer;
+    const props = (format as { properties?: object }).properties ?? {};
+    let value: unknown;
+    if ("metric" in props) { planSystem = messages[0].content; value = plan; }
+    else if ("matches" in props) { matchSent = { system: messages[0].content, user: messages[1].content, format }; value = storeMatch; }
+    else value = answer;
     if (value instanceof Error) throw value;
     return value;
   };
@@ -116,20 +122,34 @@ describe("POST /api/ask", () => {
   });
 
   it("matches a kind of store against the user's own store names, and only those", async () => {
-    plan = { metric: "total", group_by: "merchant", period: "all_time", store_kind: "coffee shop",
-      merchants: ["Blue Bottle Coffee", "Made Up Cafe"], sort: "highest", limit: 5 };
+    plan = { metric: "total", group_by: "merchant", period: "all_time", store_kind: "coffee shop", sort: "highest", limit: 5 };
+    storeMatch = { matches: ["Blue Bottle Coffee", "Made Up Cafe"] };
     const res = await ask("which coffee shop did I spend the most at?").expect(200);
-    expect(planSystem).toContain('["Blue Bottle Coffee","Corner Hardware","Maple Street Market"]');
+    // Only names and categories go to the model, never items, totals or dates.
+    expect(JSON.parse(matchSent!.user)).toEqual([
+      { name: "Blue Bottle Coffee", category: "Dining" },
+      { name: "Corner Hardware", category: "Shopping" },
+      { name: "Maple Street Market", category: "Groceries" },
+    ]);
+    expect(matchSent!.system).toContain("coffee shop");
+    expect(planSystem).not.toContain("Corner Hardware"); // the plan step doesn't need the store list
     expect(res.body.plan.merchants).toEqual(["Blue Bottle Coffee"]); // the made-up store is dropped
     expect(res.body.rows).toEqual([{ label: "Blue Bottle Coffee", total: 16.85, count: 2, average: 8.43 }]);
     expect(res.body.description).toContain("Coffee shop: Blue Bottle Coffee");
   });
 
   it("finds nothing when no store is that kind, instead of everything", async () => {
-    plan = { metric: "total", period: "all_time", store_kind: "gas station", merchants: [] };
+    plan = { metric: "total", period: "all_time", store_kind: "gas station" };
+    storeMatch = { matches: [] };
     const res = await ask("how much on gas stations?").expect(200);
     expect(res.body.rows).toEqual([]);
     expect(res.body.answer).toBe("I didn't find any receipts at any “gas station”.");
+  });
+
+  it("doesn't run store matching unless the question is about a kind of store", async () => {
+    plan = { metric: "total", period: "all_time", merchant: "blue bottle" };
+    await ask("how much at blue bottle?").expect(200);
+    expect(matchSent).toBeNull();
   });
 
   it("skips the answer step when nothing matches", async () => {

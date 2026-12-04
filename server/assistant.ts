@@ -49,12 +49,11 @@ export const PLAN_SCHEMA = {
     exclude_categories: { type: "array", items: { type: "string", enum: [...CATEGORIES] } },
     merchant: { type: ["string", "null"] },
     store_kind: { type: ["string", "null"] },
-    merchants: { type: "array", items: { type: "string" } },
     item: { type: ["string", "null"] },
     sort: { type: "string", enum: [...ASK_SORTS] },
     limit: { type: "integer" },
   },
-  required: ["about_spending", "metric", "group_by", "period", "month", "year", "start", "end", "category", "exclude_categories", "merchant", "store_kind", "merchants", "item", "sort", "limit"],
+  required: ["about_spending", "metric", "group_by", "period", "month", "year", "start", "end", "category", "exclude_categories", "merchant", "store_kind", "item", "sort", "limit"],
 } as const;
 
 const ANSWER_SCHEMA = {
@@ -63,13 +62,13 @@ const ANSWER_SCHEMA = {
   required: ["answer"],
 } as const;
 
-/** How many store names the planning step sees (most-visited first). */
-const STORES_IN_PROMPT = 300;
+/** How many stores (name and category) the store-matching step sees, most-visited first. Each costs
+ * about 22 tokens, and Ollama runs this model with a 4,096-token context by default; going past it
+ * silently drops the start of the prompt (the instructions). 100 stores is about 2,300 tokens. */
+const STORES_IN_PROMPT = 100;
 
-function planPrompt(today: string, stores: string[]): string {
+function planPrompt(today: string): string {
   return `You turn questions about a person's receipts into a query plan. Today is ${today} (${weekday(today)}).
-
-Stores in their receipts: ${JSON.stringify(stores)}
 
 Fields:
 - about_spending: false for anything that isn't about their receipts, purchases or spending.
@@ -80,7 +79,6 @@ Fields:
 - exclude_categories: categories the question says to leave out ("excluding utilities", "not counting travel", "other than groceries", "besides rent"). Else an empty list.
 - merchant: part of a store name if the question names one specific store, e.g. "costco". Else null.
 - store_kind: if the question asks about a type of store or place rather than a named one (coffee shops, gas stations, fast food, pharmacies), a short name for that type, e.g. "coffee shop". Else null.
-- merchants: when store_kind is set, the exact names from the store list above whose main business is that type of place, using what you know about those businesses. Leave a store out if you aren't sure. An empty list if none of them are. Empty when store_kind is null.
 - item: a product name if the question asks about a specific product, e.g. "milk". Else null.
 - sort: "highest" or "lowest" for biggest/smallest; "newest" or "oldest" for most recent/first. Default "highest" when grouping, "newest" for lists.
 - limit: how many results to show. Default 10; 1 for "the biggest", "the most", "the last time".
@@ -90,12 +88,22 @@ Examples (today is ${today}):
 "Where do I spend the most?" -> metric total, group_by merchant, period all_time, sort highest, limit 5
 "What was my biggest purchase this year?" -> metric list, period this_year, sort highest, limit 1
 "What was my biggest purchase, excluding utilities?" -> metric list, period all_time, category Any, exclude_categories [Utilities], sort highest, limit 1
-"Which coffee shop did I spend the most at?" -> metric total, group_by merchant, store_kind "coffee shop", merchants [every coffee shop in the store list], sort highest, limit 5
+"Which coffee shop did I spend the most at?" -> metric total, group_by merchant, store_kind "coffee shop", sort highest, limit 5
 "How many times did I go to Starbucks?" -> metric count, merchant "starbucks", period all_time
 "When did I last buy milk?" -> metric list, item "milk", sort newest, limit 1
 "What did I spend on groceries in October?" -> metric total, period named_month, month October, year null, category Groceries
 "Spending by month" -> metric total, group_by month, sort newest, limit 12
 "What's the weather?" -> about_spending false`;
+}
+
+/** Picks which of the user's stores are a kind of place ("coffee shop"). Kept separate from the
+ * plan because one focused question is much easier for a small model than a field buried in it.
+ * (Telling it "return an empty list if none fit" made it return an empty list every time.) */
+function storeMatchPrompt(kind: string): string {
+  return `The user asked about their spending at: ${kind}.
+You get the stores in their receipts, each with the category the user filed its receipts under.
+List every store whose main business is a ${kind}, using what you know about these businesses.
+The filed category is a strong hint: a store filed under Groceries is a grocery store, even if the chain also runs pharmacies or gas stations. A store filed under Utilities is a bill, not a shop.`;
 }
 
 function answerPrompt(): string {
@@ -119,25 +127,26 @@ export class Assistant {
   async ask(rawQuestion: string): Promise<AskResult> {
     const question = rawQuestion.trim().slice(0, MAX_QUESTION_LENGTH);
     const today = this.today();
-    const stores = this.db.merchantNames(STORES_IN_PROMPT);
 
     let rawPlan: unknown;
     try {
       rawPlan = await this.chat(
-        [{ role: "system", content: planPrompt(today, stores) }, { role: "user", content: question }],
+        [{ role: "system", content: planPrompt(today) }, { role: "user", content: question }],
         PLAN_SCHEMA,
       );
     } catch (err) {
       throw new AssistantUnavailableError(err instanceof Error ? err.message : String(err));
     }
 
-    const { plan, understood } = normalizePlan(rawPlan, today, question, stores);
+    const { plan, understood } = normalizePlan(rawPlan, today, question);
     if (!understood) {
       return {
         question, plan, description: [], rows: [], receipts: [], understood: false, answered_by: "computed",
         answer: "I can only answer questions about your receipts and spending. Try something like “How much did I spend on dining last month?”",
       };
     }
+
+    if (plan.store_kind) plan.merchants = await this.matchStores(plan.store_kind);
 
     let { rows, receipts } = this.run(plan);
     // A store or item search already says what to look for; a category the model added on top
@@ -177,6 +186,26 @@ export class Assistant {
     return { ...base, answer: fallback, answered_by: "computed" };
   }
 
+  /** The user's stores (name + category only) that the model says are this kind of place. */
+  private async matchStores(kind: string): Promise<string[]> {
+    const stores = this.db.merchantStores(STORES_IN_PROMPT);
+    if (!stores.length) return [];
+    const names = stores.map((st) => st.name);
+    let reply: unknown;
+    try {
+      reply = await this.chat(
+        [{ role: "system", content: storeMatchPrompt(kind) }, { role: "user", content: JSON.stringify(stores) }],
+        { type: "object", properties: { matches: { type: "array", items: { type: "string", enum: names } } }, required: ["matches"] },
+      );
+    } catch (err) {
+      throw new AssistantUnavailableError(err instanceof Error ? err.message : String(err));
+    }
+    // Only names that really are in the user's receipts; the model can't add stores or SQL here.
+    const known = new Set(names);
+    const matches = (reply as { matches?: unknown })?.matches;
+    return Array.isArray(matches) ? [...new Set(matches.filter((m): m is string => typeof m === "string" && known.has(m)))] : [];
+  }
+
   private run(plan: AskPlan): { rows: AskRow[]; receipts: Receipt[] } {
     const filters: ReceiptFilters = {
       start: plan.start, end: plan.end, category: plan.category, exclude_categories: plan.exclude_categories,
@@ -207,7 +236,7 @@ const shortText = (v: unknown): string | null => {
 };
 
 /** Turns whatever the model returned into a safe, complete plan. */
-export function normalizePlan(raw: unknown, today: string, question = "", stores: string[] = []): { plan: AskPlan; understood: boolean } {
+export function normalizePlan(raw: unknown, today: string, question = ""): { plan: AskPlan; understood: boolean } {
   const a = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const metric = pick(ASK_METRICS, a.metric, "total");
   const group_by = metric === "list" ? "none" : pick(ASK_GROUPS, a.group_by, "none");
@@ -216,12 +245,6 @@ export function normalizePlan(raw: unknown, today: string, question = "", stores
   // Small models reach for "Other" when nothing fits; only filter by it when the user said "other"
   // (but not "other than ...", which is an exclusion).
   const category = isCategory(a.category) && (a.category !== "Other" || /\bother\b(?!\s+than)/i.test(question)) ? a.category : null;
-  // Only names that really are in the user's receipts; the model can't add stores or SQL here.
-  const known = new Set(stores);
-  const store_kind = shortText(a.store_kind);
-  const merchants = store_kind && Array.isArray(a.merchants)
-    ? [...new Set(a.merchants.filter((m): m is string => typeof m === "string" && known.has(m)))]
-    : [];
   const limitNum = typeof a.limit === "number" && Number.isFinite(a.limit) ? Math.floor(a.limit) : 10;
   return {
     understood: a.about_spending !== false,
@@ -235,8 +258,8 @@ export function normalizePlan(raw: unknown, today: string, question = "", stores
         ? [...new Set(a.exclude_categories.filter(isCategory))].filter((c) => c !== category)
         : [],
       merchant: shortText(a.merchant),
-      store_kind,
-      merchants,
+      store_kind: shortText(a.store_kind),
+      merchants: [], // filled in by the store-matching step
       item: shortText(a.item),
       sort: pick(ASK_SORTS, a.sort, defaultSort),
       limit: Math.min(MAX_LIMIT, Math.max(1, limitNum)),

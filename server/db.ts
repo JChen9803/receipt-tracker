@@ -154,12 +154,25 @@ export class ReceiptDb {
       }));
   }
 
-  /** Distinct store names, most-visited first. */
-  merchantNames(limit: number): string[] {
-    return (this.db.prepare(
-      `SELECT merchant FROM receipts WHERE merchant IS NOT NULL AND trim(merchant) != ''
-       GROUP BY merchant ORDER BY COUNT(*) DESC, merchant ASC LIMIT ?`,
-    ).all(limit) as Row[]).map((r) => String(r.merchant));
+  /** Distinct stores, most-visited first, each with the category most of its receipts are in. */
+  merchantStores(limit: number): { name: string; category: Category }[] {
+    const rows = this.db.prepare(
+      `SELECT merchant, category, COUNT(*) AS n FROM receipts WHERE merchant IS NOT NULL AND trim(merchant) != ''
+       GROUP BY merchant, category`,
+    ).all() as Row[];
+    const stores = new Map<string, { name: string; category: Category; visits: number; top: number }>();
+    for (const r of rows) {
+      const name = String(r.merchant);
+      const n = Number(r.n);
+      const s = stores.get(name) ?? { name, category: r.category as Category, visits: 0, top: 0 };
+      s.visits += n;
+      if (n > s.top) { s.top = n; s.category = r.category as Category; }
+      stores.set(name, s);
+    }
+    return [...stores.values()]
+      .sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name))
+      .slice(0, limit)
+      .map(({ name, category }) => ({ name, category }));
   }
 
   countReceipts(): ReceiptCounts {
