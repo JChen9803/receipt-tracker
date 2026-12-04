@@ -339,18 +339,36 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 /* The logo and the Ask button have round corners, so a flat cap would float above them. Instead a
    band of snow follows the curve: a thick top border on a box with the same corner radius thins out
    to nothing down each side. Its outer edge sits 1px outside the element's own edge at every depth,
-   and the band grows downward onto the element, so no blue ever shows above the snow. */
-.snowy .brand-mark { --cap-radius: 8px; --cap-thick: 6px; }
-.snowy .ask-fab { --cap-radius: 24px; --cap-thick: 8px; }
+   and the band grows downward onto it, so no blue ever shows above the snow.
+   To keep it from looking machine-made, soft blobs (radial gradients) sag below the band in a few
+   places, and ::after adds two small mounds on top (the second is its box-shadow). --s scales the
+   lumps to the element's size. */
+.snowy .brand-mark { --cap-radius: 8px; --cap-thick: 6px; --s: 0.5; --mound-x: 4px; --mound-gap: 9px; }
+.snowy .ask-fab { --cap-radius: 24px; --cap-thick: 8px; --s: 1; --mound-x: 24%; --mound-gap: 21px; }
+.snowy :is(.ask-fab, .brand-mark) { --band: calc(var(--cap-thick) * var(--snow-depth)); --lump: calc(var(--s) * var(--snow-depth)); }
 .snowy :is(.ask-fab, .brand-mark)::before {
   inset: -1px -1px auto; height: calc(var(--cap-radius) + 1px);
-  background: none; transform: none; border-top: calc(var(--cap-thick) * var(--snow-depth)) solid var(--snow-color);
+  transform: none; border-top: var(--band) solid var(--snow-color);
   border-radius: calc(var(--cap-radius) + 1px) calc(var(--cap-radius) + 1px) 0 0;
-  filter: drop-shadow(0 -0.5px 0.5px var(--snow-edge)); transition: border-top-width 4s ease-out;
+  background:
+    radial-gradient(closest-side, var(--snow-color) 80%, transparent) 30% calc(var(--band) - 3px * var(--lump)) / calc(18px * var(--s)) calc(9px * var(--lump)) no-repeat,
+    radial-gradient(closest-side, var(--snow-color) 80%, transparent) 58% calc(var(--band) - 5px * var(--lump)) / calc(26px * var(--s)) calc(13px * var(--lump)) no-repeat,
+    radial-gradient(closest-side, var(--snow-color) 80%, transparent) 80% calc(var(--band) - 3px * var(--lump)) / calc(12px * var(--s)) calc(7px * var(--lump)) no-repeat;
+  background-origin: border-box; background-clip: border-box;
+  filter: drop-shadow(0 -0.5px 0.5px var(--snow-edge));
+  transition: border-top-width 4s ease-out, background-size 4s ease-out, background-position 4s ease-out;
+}
+.snowy :is(.ask-fab, .brand-mark)::after {
+  content: ""; position: absolute; pointer-events: none; left: var(--mound-x);
+  width: calc(20px * var(--s)); height: calc(7px * var(--lump)); top: calc(-1px - 4px * var(--lump));
+  background: var(--snow-color); border-radius: 50% 50% 40% 40% / 85% 85% 15% 15%;
+  box-shadow: var(--mound-gap) calc(2px * var(--lump)) 0 calc(-1.5px * var(--s)) var(--snow-color);
+  filter: drop-shadow(0 -0.5px 0.5px var(--snow-edge));
+  transition: height 4s ease-out, top 4s ease-out, box-shadow 4s ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .snowy :is(.stat, .btn.primary, .ask-fab, .brand-mark)::before { transition: none; }
+  .snowy :is(.stat, .btn.primary, .ask-fab, .brand-mark)::before, .snowy :is(.ask-fab, .brand-mark)::after { transition: none; }
 }
 @media (max-width: 760px) {
-  .snowy .ask-fab { --cap-radius: 26px; } /* round on phones */
+  .snowy .ask-fab { --cap-radius: 26px; --mound-x: 13px; --mound-gap: 10px; } /* round on phones */
 }
