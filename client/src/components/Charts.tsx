@@ -1,5 +1,5 @@
 import type { SummaryRow } from "../../../shared/types.ts";
-import { categoryColor } from "../categories.ts";
+import { CategoryTile, categoryColor } from "../categories.tsx";
 import { money, moneyShort } from "../format.ts";
 
 /** Vertical bars, one per month, each with its amount on top. `highlight` is the month drawn in the accent color. */
@@ -33,7 +33,7 @@ export function RankedBars({ rows, limit, colored = true }: { rows: SummaryRow[]
         return (
           <div key={r.label}>
             <div className="hbar-top">
-              <span>{colored && <span className="dot" style={{ background: color }} />}<span className="row-title">{r.label || "Unknown"}</span></span>
+              <span>{colored && <CategoryTile category={r.label} size={22} />}<span className="row-title">{r.label || "Unknown"}</span></span>
               <span className="num muted">{money(r.total)}</span>
             </div>
             <div className="hbar-track"><div className="hbar-fill" style={{ width: `${(r.total / total) * 100}%`, background: color }} /></div>

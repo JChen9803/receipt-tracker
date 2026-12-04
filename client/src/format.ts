@@ -69,14 +69,6 @@ export function monthName(month: string, style: "long" | "short" = "long"): stri
   return new Date(y, m - 1, 1).toLocaleDateString("en-US", style === "long" ? { month: "long", year: "numeric" } : { month: "short" });
 }
 
-/** "Blue Bottle Coffee" -> "BB", "Walgreens" -> "WA". */
-export function initials(name: string | null): string {
-  if (!name) return "?";
-  const words = name.replace(/[^\p{L}\p{N} ]/gu, "").split(/\s+/).filter(Boolean);
-  if (!words.length) return "?";
-  return (words.length === 1 ? words[0].slice(0, 2) : words[0][0] + words[1][0]).toUpperCase();
-}
-
 /** Percent change, or null when there's nothing to compare against. */
 export function percentChange(now: number, before: number): number | null {
   if (!before) return null;

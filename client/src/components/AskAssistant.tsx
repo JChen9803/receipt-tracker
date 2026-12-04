@@ -102,7 +102,8 @@ export function AskAssistant() {
           aria-label="Ask about your spending"
           title="Ask about your spending"
         >
-          {busy ? <span className="spinner" aria-hidden="true" /> : <IconSparkles size={24} aria-hidden="true" />}
+          {busy ? <span className="spinner" aria-hidden="true" /> : <IconSparkles size={20} aria-hidden="true" />}
+          <span className="ask-fab-label" aria-hidden="true">Ask</span>
         </button>
       )}
 

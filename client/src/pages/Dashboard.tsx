@@ -1,5 +1,6 @@
 import {
-  IconAlertCircle, IconArrowDownRight, IconArrowUpRight, IconChevronLeft, IconChevronRight, IconSearch,
+  type Icon, IconAlertCircle, IconArrowDownRight, IconArrowUpRight, IconChevronLeft, IconChevronRight, IconCircleCheck, IconReceipt, IconScale,
+  IconSearch, IconWallet,
 } from "@tabler/icons-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { Receipt, SummaryRow } from "../../../shared/types.ts";
@@ -96,22 +97,22 @@ export default function Dashboard() {
         <div className="stack">
           <section className="stats" aria-label="This month">
             <div className="stat">
-              <div className="label">Spent</div>
+              <StatTop label="Spent" icon={IconWallet} tint="blue" />
               <div className="value num">{money(spent)}</div>
               <Delta change={spentChange} versus={prevName} upIsBad />
             </div>
             <div className="stat">
-              <div className="label">Receipts</div>
+              <StatTop label="Receipts" icon={IconReceipt} tint="violet" />
               <div className="value num">{data?.current.count ?? "–"}</div>
               <div className="delta">in {monthName(month, "short")}</div>
             </div>
             <div className="stat">
-              <div className="label">Average</div>
+              <StatTop label="Average" icon={IconScale} tint="aqua" />
               <div className="value num">{money(average)}</div>
               <Delta change={avgChange} versus={prevName} upIsBad />
             </div>
             <Link className={`stat${reviewCount ? " warn" : ""}`} to="/receipts?status=needs_review">
-              <div className="label">To review</div>
+              <StatTop label="To review" icon={reviewCount ? IconAlertCircle : IconCircleCheck} tint={reviewCount ? "warn" : "ok"} />
               <div className="value num">{reviewCount}</div>
               <div className="delta">{reviewCount ? "Review now →" : "All caught up"}</div>
             </Link>
@@ -184,6 +185,15 @@ function Delta({ change, versus, upIsBad = false }: { change: number | null; ver
   return (
     <div className="delta" style={change === 0 ? undefined : { color: bad ? "var(--danger)" : "var(--success)" }}>
       <Icon size={13} aria-hidden="true" />{Math.abs(change)}% vs {versus}
+    </div>
+  );
+}
+
+function StatTop({ label, icon: Icon, tint }: { label: string; icon: Icon; tint: "blue" | "violet" | "aqua" | "warn" | "ok" }) {
+  return (
+    <div className="stat-top">
+      <span className="label">{label}</span>
+      <span className={`stat-icon ${tint}`} aria-hidden="true"><Icon size={14} /></span>
     </div>
   );
 }
