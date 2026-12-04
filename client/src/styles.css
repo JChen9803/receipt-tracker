@@ -164,7 +164,9 @@ button.chip.active { background: var(--primary); color: var(--on-primary); }
 /* ---------- review screen ---------- */
 .review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 20px; align-items: start; }
 .receipt-image { display: block; padding: 12px; background: var(--fill); border-radius: var(--radius-lg); }
-.receipt-image img { display: block; width: 100%; height: auto; border-radius: 6px; }
+/* The whole receipt fits in the window (below the page title), however long it is; click it for full size. */
+.receipt-image img { display: block; max-width: 100%; max-height: calc(100vh - 160px); width: auto; height: auto;
+  margin: 0 auto; border-radius: 6px; }
 .summary { display: flex; align-items: center; gap: 12px; }
 .summary .thumb { display: none; }
 .summary-total { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
