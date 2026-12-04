@@ -73,7 +73,7 @@ input, select, button, textarea { font: inherit; color: inherit; }
 .dot.ready { background: var(--success); } .dot.fallback { background: #d69a1f; } .dot.unavailable { background: var(--danger); }
 
 /* Fills the space beside the sidebar, centred, up to a comfortable reading width on very wide screens. */
-.main { min-width: 0; width: 100%; max-width: 1440px; margin: 0 auto; padding: 24px 40px 48px; }
+.main { min-width: 0; width: 100%; max-width: 1440px; margin: 0 auto; padding: 24px 40px 96px; }
 .page-head { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; min-height: 40px; }
 .page-head .spacer { flex: 1; }
 
