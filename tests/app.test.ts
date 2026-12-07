@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Express } from "express";
@@ -209,7 +210,7 @@ describe("search, filters, flags and status", () => {
 });
 
 describe("database migration", () => {
-  it("adds the flags column to a database created before it existed", async () => {
+  it("upgrades a database from before flags and users existed, after backing it up", async () => {
     const path = join(tempDir("receipt-migrate-"), "old.db");
     const old = new DatabaseSync(path);
     old.exec(`CREATE TABLE receipts (id INTEGER PRIMARY KEY AUTOINCREMENT, merchant TEXT, date TEXT, total REAL,
@@ -218,8 +219,15 @@ describe("database migration", () => {
       INSERT INTO receipts (merchant, total) VALUES ('Old Shop', 9.99);`);
     old.close();
     const db = new ReceiptDb(path);
-    expect(db.getReceipt(1)?.flags).toEqual([]);
-    expect(db.getReceipt(1)?.merchant).toBe("Old Shop");
+    expect(existsSync(`${path}.before-users.bak`)).toBe(true);
+    expect(db.userCount()).toBe(0);
+    // The first admin takes over the receipts from before sign-in existed; later users don't see them.
+    const admin = db.createFirstAdmin("me", "x")!;
+    const other = db.createUser("other", "x", "user")!;
+    expect(db.forUser(admin.id).getReceipt(1)?.flags).toEqual([]);
+    expect(db.forUser(admin.id).getReceipt(1)?.merchant).toBe("Old Shop");
+    expect(db.forUser(other.id).getReceipt(1)).toBeNull();
+    expect(db.createFirstAdmin("again", "x")).toBeNull();
     db.close();
   });
 });

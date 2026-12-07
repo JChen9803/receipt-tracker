@@ -1,9 +1,11 @@
-import { IconChartPie, IconHome, IconLayoutDashboard, IconList, IconSettings } from "@tabler/icons-react";
+import { IconChartPie, IconHome, IconLayoutDashboard, IconList, IconLogout, IconSettings } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { useApp } from "../appState.tsx";
+import { useAuth } from "../auth.tsx";
 import { FlashMessages } from "../flash.tsx";
 import { AskAssistant } from "./AskAssistant.tsx";
+import { WordmarkText } from "./Wordmark.tsx";
 
 const NAV = [
   { to: "/", label: "Dashboard", phoneLabel: "Home", icon: IconLayoutDashboard, phoneIcon: IconHome, end: true },
@@ -14,12 +16,12 @@ const NAV = [
 
 export function Layout({ children }: { children: ReactNode }) {
   const { status, reviewCount } = useApp();
+  const { user, signOut } = useAuth();
   return (
     <div className="app">
       <aside className="sidebar" aria-label="Main">
         <Link className="wordmark" to="/" aria-label="Receipt Tracker, go to Dashboard">
-          <span className="wordmark-main">Receipt</span>
-          <span className="wordmark-sub"><span className="wordmark-perf" aria-hidden="true" />Tracker</span>
+          <WordmarkText />
         </Link>
         <nav style={{ display: "grid", gap: 2 }}>
           {NAV.map((item) => (
@@ -38,6 +40,16 @@ export function Layout({ children }: { children: ReactNode }) {
             <span className="faint">{status.model}{status.processor ? ` · ${status.processor}` : ""}</span>
           )}
         </Link>
+        <div className="sidebar-user">
+          <span className="user-avatar" aria-hidden="true">{user.username.slice(0, 1)}</span>
+          <span className="sidebar-user-name">
+            <strong>{user.username}</strong>
+            <span className="faint">{user.type === "admin" ? "Admin" : "User"}</span>
+          </span>
+          <button type="button" className="icon-btn plain" onClick={() => void signOut()} aria-label="Sign out" title="Sign out">
+            <IconLogout size={17} aria-hidden="true" />
+          </button>
+        </div>
       </aside>
 
       <main className="main">

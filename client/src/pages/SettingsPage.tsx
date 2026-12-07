@@ -2,15 +2,20 @@ import { IconRefresh } from "@tabler/icons-react";
 import { api } from "../api.ts";
 import { useApp } from "../appState.tsx";
 import { useAsync } from "../useAsync.ts";
+import { useAuth } from "../auth.tsx";
+import { AccountCard, UsersCard } from "../components/AccountSettings.tsx";
 
 export default function SettingsPage() {
   const { status, refreshStatus, version } = useApp();
+  const { user } = useAuth();
   const { data: counts } = useAsync(() => api.counts(), [version]);
 
   return (
     <>
       <div className="page-head"><h1>Settings</h1></div>
       <div className="stack" style={{ maxWidth: 680 }}>
+        <AccountCard />
+        {user.type === "admin" && <UsersCard />}
         <section className="card">
           <div className="card-head">
             <h2>Reading receipts</h2>
@@ -35,12 +40,12 @@ export default function SettingsPage() {
         <section className="card">
           <div className="card-head"><h2>Your data</h2></div>
           <dl className="kv">
-            <dt>Receipts</dt><dd>{counts ? `${counts.total} (${counts.confirmed} confirmed)` : "–"}</dd>
+            <dt>Your receipts</dt><dd>{counts ? `${counts.total} (${counts.confirmed} confirmed)` : "–"}</dd>
             <dt>Database</dt><dd><code>data/receipts.db</code></dd>
             <dt>Images</dt><dd><code>uploads/</code></dd>
           </dl>
           <p className="faint" style={{ marginTop: 14 }}>
-            Everything stays on this computer. To back up, copy the <code>data</code> and <code>uploads</code> folders together.
+            Everything stays on this computer. To back up, copy the <code>data</code> and <code>uploads</code> folders together. They hold every user's receipts.
           </p>
         </section>
       </div>

@@ -89,9 +89,11 @@ stack and click **Update**; in TrueNAS Apps, restart the app (`pull_policy: alwa
 
 ## Security notes
 
-- The app has **no login**: anyone on your home network who knows the address can view and change
-  receipts. Don't forward port 5000 on your router or expose it to the internet. For remote access,
-  use a VPN into your home network (e.g. WireGuard or Tailscale).
+- Everyone signs in, and each person only sees their own receipts. The first account created is the
+  admin; add the others in Settings → People.
+- The app is served over plain HTTP, so passwords cross your home network unencrypted. Keep it on
+  your home network: don't forward port 5000 on your router or expose it to the internet. For remote
+  access, use a VPN into your home network (e.g. WireGuard or Tailscale).
 - Ollama also has no login, which is why the firewall rule above admits only the NAS.
 
 ## Backups

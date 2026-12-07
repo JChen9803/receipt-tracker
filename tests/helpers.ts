@@ -1,8 +1,11 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import express, { type Express } from "express";
 import sharp from "sharp";
 import { createApp } from "../server/app.ts";
+import { newSession, sessionCookie } from "../server/auth.ts";
+import type { UserType } from "../shared/types.ts";
 import type { ReceiptParser } from "../server/parsers/index.ts";
 import { OcrParser } from "../server/parsers/ocr.ts";
 
@@ -37,13 +40,34 @@ export function tempDir(prefix = "receipt-tracker-"): string {
   return mkdtempSync(join(tmpdir(), prefix));
 }
 
+type Server = ReturnType<typeof createApp>;
+
+/** Adds a user (the first one is the admin) and returns a session cookie for them. Their password can't be used. */
+export function addUser(server: Server, username: string, type: UserType = "user"): string {
+  const user = server.db.userCount() === 0
+    ? server.db.createFirstAdmin(username, "not-a-real-hash")!
+    : server.db.createUser(username, "not-a-real-hash", type)!;
+  return sessionCookie(newSession(server.db, user.id));
+}
+
+/** The app, with every request sent as the user whose cookie this is (unless the request sets its own Cookie). */
+export function as(server: Server, cookie: string): Express {
+  const wrapped = express();
+  wrapped.use((req, _res, next) => { req.headers.cookie ??= cookie; next(); });
+  wrapped.use(server.app);
+  return wrapped;
+}
+
 /** A fresh app on a temp database and upload folder, using the shared OCR parser unless given one.
+ * `app` is signed in as the admin; `raw` is the same app with nobody signed in.
  * Call close() when done: it also deletes the temp folder. */
 export function makeTestApp(parser: ReceiptParser = sharedParser) {
   const dir = tempDir();
   const server = createApp({ dbPath: join(dir, "t.db"), uploadDir: join(dir, "up"), parser });
   return {
-    app: server.app,
+    app: as(server, addUser(server, "admin")),
+    raw: server.app,
+    server,
     async close() {
       // The OCR worker is shared across tests (it's slow to start), so only close the DB.
       await server.close().catch(() => {});

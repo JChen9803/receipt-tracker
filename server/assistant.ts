@@ -10,7 +10,7 @@ import {
   ASK_GROUPS, ASK_METRICS, ASK_SORTS, type AskPlan, type AskResult, type AskRow, CATEGORIES, isCategory,
   metricValue, type Receipt,
 } from "../shared/types.ts";
-import type { ReceiptDb, ReceiptFilters } from "./db.ts";
+import type { ReceiptFilters, UserReceipts } from "./db.ts";
 import type { ChatMessage } from "./parsers/ollama.ts";
 import { isValidDate, makeIsoDate } from "./validate.ts";
 
@@ -119,7 +119,7 @@ function answerPrompt(): string {
 
 export class Assistant {
   constructor(
-    private db: ReceiptDb,
+    private db: UserReceipts,
     private chat: ChatFn,
     private today: () => string = localToday,
   ) {}

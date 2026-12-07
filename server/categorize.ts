@@ -1,6 +1,6 @@
 /** Receipt categorization: learned merchant rules first, then keyword rules. */
 import { type Category, isCategory } from "../shared/types.ts";
-import type { ReceiptDb } from "./db.ts";
+import type { UserReceipts } from "./db.ts";
 
 const KEYWORDS: Partial<Record<Category, string[]>> = {
   Groceries: ["grocery", "market", "supermarket", "trader joe", "whole foods",
@@ -34,7 +34,7 @@ export function merchantKey(merchant: string | null | undefined): string {
  * 4. a keyword anywhere near the top of the receipt text,
  * 5. Other. */
 export function categorize(
-  db: ReceiptDb,
+  db: UserReceipts,
   merchant: string | null | undefined,
   rawText = "",
   suggested?: Category | null,
@@ -60,7 +60,7 @@ function keywordCategory(haystack: string): Category | null {
   return null;
 }
 
-export function rememberCorrection(db: ReceiptDb, merchant: string | null, category: string): void {
+export function rememberCorrection(db: UserReceipts, merchant: string | null, category: string): void {
   const key = merchantKey(merchant);
   if (key && isCategory(category)) db.setMerchantRule(key, category);
 }
