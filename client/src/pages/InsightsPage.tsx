@@ -78,7 +78,7 @@ export default function InsightsPage() {
         </section>
 
         <div className="grid-chart">
-          <section className="card">
+          <section className="card fill-card">
             <div className="card-head"><h2>Spending by Month</h2></div>
             {data && <MonthlyBars rows={data.trend} highlight={end} onSelect={(m) => navigate(m === end ? "/" : `/?month=${m}`)} />}
           </section>
