@@ -1,5 +1,4 @@
 /** "Include bills": whether the charts count rent and utilities (BILL_CATEGORIES). Off by default, remembered per browser. */
-import { IconHome } from "@tabler/icons-react";
 import { useSyncExternalStore } from "react";
 
 const KEY = "include-bills";
@@ -36,12 +35,14 @@ export function useIncludeBills(): [boolean, (on: boolean) => void] {
   return [on, set];
 }
 
+/** An on/off switch: a sliding knob in a track, then its label. */
 export function BillsToggle() {
   const [on, set] = useIncludeBills();
   return (
-    <button type="button" className={`chip toggle${on ? " active" : ""}`} aria-pressed={on} onClick={() => set(!on)}
+    <button type="button" role="switch" aria-checked={on} aria-label="Include bills" className="switch" onClick={() => set(!on)}
             title="Rent and utilities are left out of the charts unless this is on">
-      <IconHome size={14} aria-hidden="true" />Include bills
+      <span className="switch-track" aria-hidden="true"><span className="switch-knob" /></span>
+      Include bills
     </button>
   );
 }
