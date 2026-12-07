@@ -223,6 +223,8 @@ details.raw pre { white-space: pre-wrap; background: var(--fill); padding: 10px;
 .confirm-bar { margin-top: 18px; }
 
 /* ---------- settings ---------- */
+.check-row { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-weight: 500; }
+.check-row input { width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--accent); flex: none; }
 .kv { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 8px 16px; font-size: 13px; }
 .kv dt { color: var(--text-2); }
 .kv dd { margin: 0; word-break: break-word; }
@@ -318,4 +320,65 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
   .ask-panel { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; padding-bottom: env(safe-area-inset-bottom); }
   .ask-form input { font-size: 16px; } /* 16px stops iOS zooming in on focus */
   .headline { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+}
+
+/* ---------- December snow (components/Snow.tsx) ---------- */
+/* Flakes: a canvas over the page that never takes clicks. Its text color is the flake color. */
+.snow { position: fixed; inset: 0; z-index: 35; width: 100vw; height: 100vh; pointer-events: none; color: rgba(150, 172, 200, 0.75); }
+/* Piles of snow on top of the stat cards, primary buttons, the Ask button and the logo. They grow
+   in four steps (data-snow on <html>) during the first minute of a visit. */
+:root {
+  --snow-cap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 10C0 6 2 4.5 6 4.5 12 4.5 14 2 22 2.5 30 3 33 .5 42 1 52 1.5 55 0 64 1 74 2 77 .8 86 2 94 3 98 4.5 99 7 100 8 100 9 100 10Z' fill='%23fbfdff'/%3E%3Cpath d='M0 10C0 6 2 4.5 6 4.5 12 4.5 14 2 22 2.5 30 3 33 .5 42 1 52 1.5 55 0 64 1 74 2 77 .8 86 2 94 3 98 4.5 99 7 100 8 100 9 100 10' fill='none' stroke='%23a9bbd2' stroke-width='1.25' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --snow-depth: 0.25;
+  --snow-color: #fbfdff; --snow-edge: rgba(120, 145, 180, 0.6);
+}
+@media (prefers-color-scheme: dark) {
+  .snow { color: rgba(255, 255, 255, 0.7); }
+  :root { --snow-color: #e8edf4; --snow-edge: transparent; --snow-cap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 10C0 6 2 4.5 6 4.5 12 4.5 14 2 22 2.5 30 3 33 .5 42 1 52 1.5 55 0 64 1 74 2 77 .8 86 2 94 3 98 4.5 99 7 100 8 100 9 100 10Z' fill='%23e8edf4'/%3E%3C/svg%3E"); }
+}
+.snowy[data-snow="2"] { --snow-depth: 0.5; }
+.snowy[data-snow="3"] { --snow-depth: 0.75; }
+.snowy[data-snow="4"] { --snow-depth: 1; }
+.snowy :is(.stat, .btn.primary, .brand-mark) { position: relative; }
+/* :where keeps this rule weak, so the per-element tweaks below can override it. */
+.snowy :where(.stat, .btn.primary, .ask-fab, .brand-mark)::before {
+  content: ""; position: absolute; left: 6px; right: 6px; bottom: calc(100% - 3px); height: 11px; pointer-events: none;
+  background: var(--snow-cap) center / 100% 100% no-repeat;
+  transform: scaleY(var(--snow-depth)); transform-origin: 50% 100%; transition: transform 4s ease-out;
+}
+/* The logo and the Ask button have round corners, so a flat cap would float above them. Instead a
+   band of snow follows the curve: a thick top border on a box with the same corner radius thins out
+   to nothing down each side. Its outer edge sits 1px outside the element's own edge at every depth,
+   and the band grows downward onto it, so no blue ever shows above the snow.
+   To keep it from looking machine-made, soft blobs (radial gradients) sag below the band in a few
+   places, and ::after adds two small mounds on top (the second is its box-shadow). --s scales the
+   lumps to the element's size. */
+.snowy .brand-mark { --cap-radius: 8px; --cap-thick: 6px; --s: 0.5; --mound-x: 4px; --mound-gap: 9px; }
+.snowy .ask-fab { --cap-radius: 24px; --cap-thick: 8px; --s: 1; --mound-x: 24%; --mound-gap: 21px; }
+.snowy :is(.ask-fab, .brand-mark) { --band: calc(var(--cap-thick) * var(--snow-depth)); --lump: calc(var(--s) * var(--snow-depth)); }
+.snowy :is(.ask-fab, .brand-mark)::before {
+  inset: -1px -1px auto; height: calc(var(--cap-radius) + 1px);
+  transform: none; border-top: var(--band) solid var(--snow-color);
+  border-radius: calc(var(--cap-radius) + 1px) calc(var(--cap-radius) + 1px) 0 0;
+  background:
+    radial-gradient(closest-side, var(--snow-color) 80%, transparent) 30% calc(var(--band) - 3px * var(--lump)) / calc(18px * var(--s)) calc(9px * var(--lump)) no-repeat,
+    radial-gradient(closest-side, var(--snow-color) 80%, transparent) 58% calc(var(--band) - 5px * var(--lump)) / calc(26px * var(--s)) calc(13px * var(--lump)) no-repeat,
+    radial-gradient(closest-side, var(--snow-color) 80%, transparent) 80% calc(var(--band) - 3px * var(--lump)) / calc(12px * var(--s)) calc(7px * var(--lump)) no-repeat;
+  background-origin: border-box; background-clip: border-box;
+  filter: drop-shadow(0 -0.5px 0.5px var(--snow-edge));
+  transition: border-top-width 4s ease-out, background-size 4s ease-out, background-position 4s ease-out;
+}
+.snowy :is(.ask-fab, .brand-mark)::after {
+  content: ""; position: absolute; pointer-events: none; left: var(--mound-x);
+  width: calc(20px * var(--s)); height: calc(7px * var(--lump)); top: calc(-1px - 4px * var(--lump));
+  background: var(--snow-color); border-radius: 50% 50% 40% 40% / 85% 85% 15% 15%;
+  box-shadow: var(--mound-gap) calc(2px * var(--lump)) 0 calc(-1.5px * var(--s)) var(--snow-color);
+  filter: drop-shadow(0 -0.5px 0.5px var(--snow-edge));
+  transition: height 4s ease-out, top 4s ease-out, box-shadow 4s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .snowy :is(.stat, .btn.primary, .ask-fab, .brand-mark)::before, .snowy :is(.ask-fab, .brand-mark)::after { transition: none; }
+}
+@media (max-width: 760px) {
+  .snowy .ask-fab { --cap-radius: 26px; --mound-x: 13px; --mound-gap: 10px; } /* round on phones */
 }

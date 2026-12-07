@@ -1,11 +1,13 @@
 import { IconRefresh } from "@tabler/icons-react";
 import { api } from "../api.ts";
 import { useApp } from "../appState.tsx";
+import { isSnowSeason, useSeasonalEffects } from "../components/Snow.tsx";
 import { useAsync } from "../useAsync.ts";
 
 export default function SettingsPage() {
   const { status, refreshStatus, version } = useApp();
   const { data: counts } = useAsync(() => api.counts(), [version]);
+  const [seasonal, setSeasonal] = useSeasonalEffects();
 
   return (
     <>
@@ -30,6 +32,19 @@ export default function SettingsPage() {
             Change these with the <code>RECEIPT_PARSER</code>, <code>OLLAMA_MODEL</code> and <code>OLLAMA_HOST</code> environment
             variables, then restart the app.
           </p>
+        </section>
+
+        <section className="card">
+          <div className="card-head"><h2>Appearance</h2></div>
+          <label className="check-row">
+            <input type="checkbox" checked={seasonal} onChange={(e) => setSeasonal(e.target.checked)} />
+            <span>
+              Seasonal effects
+              <span className="faint" style={{ display: "block" }}>
+                Snow falls and piles up on buttons in December{isSnowSeason() ? ", like now" : ""}. Saved in this browser only.
+              </span>
+            </span>
+          </label>
         </section>
 
         <section className="card">
