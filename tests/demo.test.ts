@@ -3,7 +3,8 @@ import { join } from "node:path";
 import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../server/app.ts";
-import { DEMO_PICTURE_DIR, demoReceipts, PICTURED, pictureFile } from "../server/demo.ts";
+import sharp from "sharp";
+import { DEMO_PICTURE_DIR, demoReceipts, PICTURED, pictureFile, REAL } from "../server/demo.ts";
 import { addUser, as, tempDir } from "./helpers.ts";
 
 describe("demo receipts", () => {
@@ -24,7 +25,8 @@ describe("demo receipts", () => {
   it("has a realistic mix of stores, categories and prices", () => {
     expect(new Set(receipts.map((r) => r.category)).size).toBeGreaterThanOrEqual(7);
     expect(new Set(receipts.map((r) => r.merchant)).size).toBeGreaterThanOrEqual(20);
-    for (const r of receipts) {
+    const realFiles = new Set(REAL.map((r) => r.file));
+    for (const r of receipts.filter((r) => !realFiles.has(r.image_path!))) { // real ones are as printed
       expect(r.total).toBeGreaterThan(0);
       expect(r.total).toBeLessThan(600);
       const subtotal = r.items!.reduce((sum, i) => sum + i.price, 0);
@@ -39,16 +41,40 @@ describe("demo receipts", () => {
     }
   });
 
-  it("puts the pictured receipts on the ten newest store visits, with their saved pictures", () => {
+  it("puts the pictured and real receipts on the newest store visits, with their saved pictures", () => {
     const pictured = receipts.filter((r) => r.image_path);
-    expect(pictured.map((r) => r.image_path)).toEqual(PICTURED.map((_, i) => pictureFile(i + 1)));
-    expect(pictured.map((r) => r.merchant)).toEqual(PICTURED.map((p) => p.store));
+    const files = pictured.map((r) => r.image_path!);
+    expect(files.filter((f) => f.startsWith("demo-"))).toEqual(PICTURED.map((_, i) => pictureFile(i + 1)));
+    expect(new Set(files.filter((f) => f.startsWith("real-")))).toEqual(new Set(REAL.map((r) => r.file)));
+    expect(pictured).toHaveLength(PICTURED.length + REAL.length);
     // Nothing newer than the oldest of them is a store visit without a picture; only bills and trips.
     const after = receipts.slice(receipts.indexOf(pictured[0]));
     const billsAndTrips = new Set(["Spectrum", "Duke Energy", "Netflix", "City Water Services", "Spotify", "Delta Air Lines", "Marriott"]);
     expect(after.every((r) => r.image_path || billsAndTrips.has(r.merchant!))).toBe(true);
     // Every picture is saved with the app.
-    expect(readdirSync(DEMO_PICTURE_DIR).sort()).toEqual(PICTURED.map((_, i) => pictureFile(i + 1)).sort());
+    expect(readdirSync(DEMO_PICTURE_DIR).sort())
+      .toEqual([...PICTURED.map((_, i) => pictureFile(i + 1)), ...REAL.map((r) => r.file)].sort());
+  });
+
+  it("keeps real receipts exactly as printed, and a dated one on its date while it's in range", () => {
+    for (const r of REAL) {
+      const saved = receipts.find((s) => s.image_path === r.file)!;
+      expect(saved).toMatchObject({ merchant: r.merchant, total: r.total, items: r.items });
+      const items = r.items.reduce((sum, i) => sum + i.price, 0);
+      if (r.items.length) expect(Math.round((items + r.tax) * 100) / 100).toBe(r.total); // the printed lines add up
+      if (r.date) expect(saved.date).toBe(r.date);
+    }
+    // Months later the dated one has left the six months, and the undated ones are still there.
+    const later = demoReceipts(new Date(2027, 7, 1)).map((r) => r.image_path);
+    expect(later).not.toContain("real-myungga.jpg");
+    expect(later).toContain("real-cava.jpg");
+  });
+
+  it("saves real pictures with no metadata", async () => {
+    for (const r of REAL) {
+      const meta = await sharp(join(DEMO_PICTURE_DIR, r.file)).metadata();
+      expect([meta.exif, meta.xmp, meta.iptc, meta.icc, meta.comments]).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    }
   });
 
   it("leaves the two newest for review and confirms the rest", () => {
@@ -112,7 +138,9 @@ describe("demo account", () => {
     await agent.post("/api/auth/demo").expect(200);
     const all = (await agent.get("/api/receipts?limit=500")).body as { id: number; image_path: string | null }[];
     const withPhotos = all.filter((r) => r.image_path);
-    expect(withPhotos).toHaveLength(10);
+    // The dated real receipt is only there while its date is within the six months.
+    expect(withPhotos).toHaveLength(demoReceipts(new Date()).filter((r) => r.image_path).length);
+    expect(withPhotos.length).toBeGreaterThanOrEqual(PICTURED.length + REAL.length - 1);
 
     const photo = await agent.get(`/uploads/${withPhotos[0].image_path}`).expect(200);
     expect(photo.headers["content-type"]).toBe("image/jpeg");

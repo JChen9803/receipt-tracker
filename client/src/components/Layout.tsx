@@ -59,8 +59,8 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="demo-banner" role="note">
             <IconEye size={17} aria-hidden="true" />
             {demoOnly
-              ? <span><strong>You're looking at a demo.</strong> The receipts are made up, nothing can be changed, and Ask is turned off.</span>
-              : <span><strong>You're looking at the demo.</strong> The receipts are made up, and nothing can be changed.</span>}
+              ? <span><strong>You're looking at a demo.</strong> Most of the receipts are made up, nothing can be changed, and Ask is turned off.</span>
+              : <span><strong>You're looking at the demo.</strong> Most of the receipts are made up, and nothing can be changed.</span>}
             {!demoOnly && <button type="button" className="btn" onClick={() => void signOut()}>Sign in</button>}
           </div>
         )}

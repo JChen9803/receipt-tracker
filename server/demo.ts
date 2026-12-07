@@ -1,7 +1,8 @@
 /** The demo account: made-up receipts so someone can look around without uploading anything.
  * Receipts cover the last six months plus this month, 20–30 a month, and are rebuilt each day so they stay current.
  * The ten newest store visits are the PICTURED receipts, whose pictures are saved JPEGs in server/demo-pictures/
- * (made by `npm run demo:pictures`), never in uploads/. The pictures print the time but no date, so they fit any day. */
+ * (made by `npm run demo:pictures`), never in uploads/. The pictures print the time but no date, so they fit any day.
+ * A few REAL receipts are mixed in too, with personal details blacked out and no metadata. */
 import { fileURLToPath } from "node:url";
 import type { Category, LineItem, ReviewField } from "../shared/types.ts";
 import type { NewReceipt, UserReceipts } from "./db.ts";
@@ -187,6 +188,53 @@ export function picturedReceipt(n: number, date: string): NewReceipt {
   return { ...receipt(store.name, store.category, date, p.items, store.tax), image_path: pictureFile(n) };
 }
 
+/** Real receipts, photographed or screenshotted, saved as server/demo-pictures/real-*.jpg with order numbers,
+ * card and loyalty numbers and people's names blacked out, and all metadata removed. Amounts are exactly as printed.
+ * One with no date printed moves with the made-up pictured receipts; one with a date keeps it, and shows while it's
+ * within the demo's six months. */
+interface RealReceipt {
+  file: string;
+  merchant: string;
+  category: Category;
+  items: LineItem[];
+  tax: number;
+  total: number;
+  /** The date printed on it, if there is one. */
+  date?: string;
+}
+
+export const REAL: RealReceipt[] = [
+  { file: "real-myungga.jpg", merchant: "MyungGa KimBap", category: "Dining", date: "2026-12-06",
+    items: [{ name: "Bibimbap", price: 17.99 }], tax: 1.8, total: 19.79 },
+  { file: "real-chao-phra-ya.jpg", merchant: "Chao Phra Ya Restaurant", category: "Dining",
+    items: [{ name: "Pad see ew, beef", price: 18 }], tax: 3.3, total: 21.3 },
+  // Only the total is printed, not what each item cost.
+  { file: "real-cava.jpg", merchant: "CAVA", category: "Dining", items: [], tax: 0, total: 15.13 },
+  { file: "real-harris-teeter.jpg", merchant: "Harris Teeter", category: "Groceries", tax: 1.01, total: 37.16, items: [
+    { name: "Gevalia Colombia coffee", price: 4.99 }, { name: "International Delight creamer", price: 4.79 },
+    { name: "Clementines 3 lb", price: 5 }, { name: "Popcorners kettle corn", price: 4.49 },
+    { name: "Simply Doritos white cheddar", price: 3.79 }, { name: "Tide Original", price: 12.99 }, { name: "Bag fee", price: 0.1 },
+  ] },
+];
+
+const realReceipt = (r: RealReceipt, date: string): NewReceipt => ({
+  merchant: r.merchant, category: r.category, date, items: r.items, total: r.total, currency: "USD", status: "confirmed",
+  image_path: r.file, raw_text: rawText(r.merchant, date, r.items, r.tax, r.total),
+});
+
+const real = (file: string) => REAL.find((r) => r.file === file)!;
+
+/** What the newest store visits become each day, oldest first: the pictured receipts, with the undated real ones mixed in. */
+const NEWEST: ((date: string) => NewReceipt)[] = [
+  ...[1, 2, 3].map((n) => (date: string) => picturedReceipt(n, date)),
+  (date) => realReceipt(real("real-cava.jpg"), date),
+  ...[4, 5].map((n) => (date: string) => picturedReceipt(n, date)),
+  (date) => realReceipt(real("real-harris-teeter.jpg"), date),
+  ...[6, 7].map((n) => (date: string) => picturedReceipt(n, date)),
+  (date) => realReceipt(real("real-chao-phra-ya.jpg"), date),
+  ...[8, 9, 10].map((n) => (date: string) => picturedReceipt(n, date)),
+];
+
 /** A small seeded random generator (mulberry32), so the same day always gives the same receipts. */
 function seeded(seed: string): () => number {
   let a = 0;
@@ -260,9 +308,24 @@ export function demoReceipts(today: Date): NewReceipt[] {
     out.push(...month.sort((a, b) => a.date!.localeCompare(b.date!)));
   }
 
-  // The ten newest store visits become the pictured receipts, on their dates. Bills and trips have no paper receipt.
-  const newest = out.map((r, i) => [r, i] as const).filter(([r]) => visits.has(r)).slice(-PICTURED.length);
-  for (const [n, [r, i]] of newest.entries()) out[i] = picturedReceipt(n + 1, r.date!);
+  // Real receipts with a printed date take the place of a made-up store visit that day, or are added if there's none.
+  const start = new Date(today.getFullYear(), today.getMonth() - 6, 1);
+  const first = iso(start.getFullYear(), start.getMonth(), 1);
+  const last = iso(today.getFullYear(), today.getMonth(), today.getDate());
+  for (const r of REAL.filter((r) => r.date && r.date >= first && r.date <= last)) {
+    const sameDay = out.findLastIndex((v) => visits.has(v) && v.date === r.date);
+    if (sameDay >= 0) {
+      visits.delete(out[sameDay]);
+      out[sameDay] = realReceipt(r, r.date!);
+    } else {
+      const at = out.findIndex((v) => v.date! > r.date!);
+      out.splice(at < 0 ? out.length : at, 0, realReceipt(r, r.date!));
+    }
+  }
+
+  // The newest store visits become the pictured receipts and undated real ones, on their dates. Bills and trips have no paper receipt.
+  const newest = out.map((r, i) => [r, i] as const).filter(([r]) => visits.has(r)).slice(-NEWEST.length);
+  for (const [n, [r, i]] of newest.entries()) out[i] = NEWEST[n](r.date!);
 
   // The newest two wait for review, so the review flow has something to show.
   const flags: ReviewField[][] = [["total"], ["date", "category"]];
@@ -273,7 +336,7 @@ export function demoReceipts(today: Date): NewReceipt[] {
 /** Fills the demo account with fresh receipts, unless it already has today's set. */
 export function refreshDemo(receipts: UserReceipts, today = new Date()): void {
   const day = iso(today.getFullYear(), today.getMonth(), today.getDate());
-  // A set from before the pictures were saved files (different names) is replaced too.
-  if (receipts.demoSeededOn() === day && receipts.ownsImage(pictureFile(PICTURED.length))) return;
+  // A set from before today's pictures existed (older names, or no real receipts yet) is replaced too.
+  if (receipts.demoSeededOn() === day && receipts.ownsImage(real("real-chao-phra-ya.jpg").file)) return;
   receipts.replaceAll(demoReceipts(today), day);
 }
