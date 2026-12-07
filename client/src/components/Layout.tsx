@@ -1,6 +1,6 @@
 import { IconChartPie, IconEye, IconHome, IconLayoutDashboard, IconList, IconLogout, IconSettings } from "@tabler/icons-react";
 import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
 import { useApp } from "../appState.tsx";
 import { useAuth } from "../auth.tsx";
 import { FlashMessages } from "../flash.tsx";
@@ -17,6 +17,7 @@ const NAV = [
 export function Layout({ children }: { children: ReactNode }) {
   const { status, reviewCount } = useApp();
   const { user, demoOnly, signOut } = useAuth();
+  const { pathname } = useLocation();
   return (
     <div className="app">
       <aside className="sidebar" aria-label="Main">
@@ -29,7 +30,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <item.icon size={18} aria-hidden="true" />
               {item.label}
               {"badge" in item && reviewCount > 0 && (
-                <span className="nav-count" aria-label={`${reviewCount} to review`}>{reviewCount}</span>
+                <span key={reviewCount} className="nav-count pop" aria-label={`${reviewCount} to review`}>{reviewCount}</span>
               )}
             </NavLink>
           ))}
@@ -65,7 +66,8 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         )}
         <FlashMessages />
-        {children}
+        {/* Keyed by page, so each page fades in when you move to it (not when only its filters change). */}
+        <div key={pathname} className="page-enter">{children}</div>
       </main>
 
       <nav className="tabbar" aria-label="Main">
@@ -75,7 +77,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <NavLink key={item.to} to={item.to} end={"end" in item} className={({ isActive }) => `tab${isActive ? " active" : ""}`}>
               <Icon size={22} aria-hidden="true" />
               {"phoneLabel" in item ? item.phoneLabel : item.label}
-              {"badge" in item && reviewCount > 0 && <span className="nav-count">{reviewCount}</span>}
+              {"badge" in item && reviewCount > 0 && <span key={reviewCount} className="nav-count pop">{reviewCount}</span>}
             </NavLink>
           );
         })}

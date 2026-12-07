@@ -96,10 +96,21 @@ describe("receipts API", () => {
   it("summarizes spending", async () => {
     await upload();
     const months = await request(ctx.app).get("/api/summary?group=month").expect(200);
-    expect(months.body).toEqual([{ label: "2026-11", total: 10.6, count: 1 }]);
+    expect(months.body).toEqual([{ label: "2026-11", total: 10.6, count: 1, parts: [{ label: "Dining", total: 10.6 }] }]);
     const cats = await request(ctx.app).get("/api/summary?group=category").expect(200);
     expect(cats.body).toEqual([{ label: "Dining", total: 10.6, count: 1 }]);
     await request(ctx.app).get("/api/summary?group=bogus").expect(400);
+  });
+
+  it("leaves bills out of summaries when asked", async () => {
+    const { body } = await upload();
+    await request(ctx.app).patch(`/api/receipts/${body.receipt.id}`)
+      .send({ merchant: "Maple Court", date: "2026-11-14", total: "10.60", category: "Housing" }).expect(200);
+    const all = await request(ctx.app).get("/api/summary?group=month").expect(200);
+    expect(all.body).toEqual([{ label: "2026-11", total: 10.6, count: 1, parts: [{ label: "Housing", total: 10.6 }] }]);
+    expect((await request(ctx.app).get("/api/summary?group=month&bills=hide").expect(200)).body).toEqual([]);
+    expect((await request(ctx.app).get("/api/summary?group=category&bills=hide").expect(200)).body).toEqual([]);
+    expect((await request(ctx.app).get("/api/summary?group=merchant&bills=hide").expect(200)).body).toEqual([]);
   });
 
   it("filters by date range and ignores malformed dates", async () => {

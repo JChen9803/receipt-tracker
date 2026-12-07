@@ -146,6 +146,7 @@ const STORES: Store[] = [
 
 /** Bills and subscriptions: one each month, on about the same day. */
 const MONTHLY: { name: string; category: Category; day: number; item: Item }[] = [
+  { name: "Maple Court Apartments", category: "Housing", day: 1, item: ["Rent", 1850, 1850] },
   { name: "Spectrum", category: "Utilities", day: 3, item: ["Internet, 500 Mbps", 79.99, 79.99] },
   { name: "Duke Energy", category: "Utilities", day: 12, item: ["Electric service", 84, 158] },
   { name: "Netflix", category: "Entertainment", day: 15, item: ["Standard plan", 17.99, 17.99] },

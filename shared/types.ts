@@ -2,9 +2,13 @@
 
 export const CATEGORIES = [
   "Groceries", "Dining", "Transport", "Shopping", "Health",
-  "Entertainment", "Utilities", "Travel", "Other",
+  "Entertainment", "Housing", "Utilities", "Travel", "Other",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
+
+/** Big, regular costs (rent, power, internet). The charts leave them out unless "Include bills" is on,
+ * so they don't dwarf everyday spending. */
+export const BILL_CATEGORIES: readonly Category[] = ["Housing", "Utilities"];
 
 export function isCategory(value: unknown): value is Category {
   return typeof value === "string" && (CATEGORIES as readonly string[]).includes(value);
@@ -74,6 +78,8 @@ export interface SummaryRow {
   label: string;
   total: number;
   count: number;
+  /** Month rows only: that month's spending per category, largest first. */
+  parts?: { label: string; total: number }[];
 }
 
 /** Response from POST /api/receipts. `warning` is set when parsing failed. */

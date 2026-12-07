@@ -1,5 +1,5 @@
 import {
-  type Icon, IconBolt, IconBus, IconDeviceTv, IconFirstAidKit, IconPlane, IconReceipt, IconShoppingBag,
+  type Icon, IconBolt, IconBus, IconDeviceTv, IconFirstAidKit, IconHome, IconPlane, IconReceipt, IconShoppingBag,
   IconShoppingCart, IconToolsKitchen2,
 } from "@tabler/icons-react";
 import type { Category } from "../../shared/types.ts";
@@ -12,6 +12,7 @@ const CATEGORY_COLORS: Record<Category, string> = {
   Shopping: "#7F77DD",
   Health: "#D4537E",
   Entertainment: "#BA7517",
+  Housing: "#8A6E4B",
   Utilities: "#639922",
   Travel: "#0F7FA8",
   Other: "#888780",
@@ -24,6 +25,7 @@ const CATEGORY_ICONS: Record<Category, Icon> = {
   Shopping: IconShoppingBag,
   Health: IconFirstAidKit,
   Entertainment: IconDeviceTv,
+  Housing: IconHome,
   Utilities: IconBolt,
   Travel: IconPlane,
   Other: IconReceipt,

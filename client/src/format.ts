@@ -1,4 +1,5 @@
 /** Display helpers: money, dates, months. Dates are YYYY-MM-DD strings, read as local calendar days. */
+import type { SummaryRow } from "../../shared/types.ts";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
@@ -77,10 +78,11 @@ export function percentChange(now: number, before: number): number | null {
 
 /** One bar per month for the charts, oldest first, with $0 for months without receipts.
  * `totals` is the API's month summary (label "YYYY-MM"). */
-export function monthlySeries(first: string, count: number, totals: { label: string; total: number }[]) {
-  const byMonth = new Map(totals.map((r) => [r.label, r.total]));
+export function monthlySeries(first: string, count: number, totals: SummaryRow[]) {
+  const byMonth = new Map(totals.map((r) => [r.label, r]));
   return Array.from({ length: count }, (_, i) => {
     const m = addMonths(first, i);
-    return { label: m, short: monthName(m, "short"), total: byMonth.get(m) ?? 0 };
+    const row = byMonth.get(m);
+    return { label: m, short: monthName(m, "short"), total: row?.total ?? 0, parts: row?.parts ?? [] };
   });
 }

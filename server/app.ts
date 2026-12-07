@@ -174,7 +174,8 @@ export function createApp(config: AppConfig) {
     const group = req.query.group ?? "month";
     if (!isSummaryGroup(group)) return void res.status(400).json({ error: `unsupported group_by: ${String(group)}` });
     const { start, end } = dateArgs(req);
-    res.json(mine(res).summarize(group, start, end));
+    // bills=hide leaves out rent and utilities (BILL_CATEGORIES), as the charts do when "Include bills" is off.
+    res.json(mine(res).summarize(group, start, end, { bills: req.query.bills !== "hide" }));
   });
 
   app.use("/api", (_req, res) => void res.status(404).json({ error: "Not found." }));

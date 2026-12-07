@@ -26,16 +26,17 @@ describe("demo receipts", () => {
     expect(new Set(receipts.map((r) => r.category)).size).toBeGreaterThanOrEqual(7);
     expect(new Set(receipts.map((r) => r.merchant)).size).toBeGreaterThanOrEqual(20);
     const realFiles = new Set(REAL.map((r) => r.file));
-    for (const r of receipts.filter((r) => !realFiles.has(r.image_path!))) { // real ones are as printed
+    for (const r of receipts.filter((r) => !realFiles.has(r.image_path!) && r.category !== "Housing")) { // real ones are as printed
       expect(r.total).toBeGreaterThan(0);
       expect(r.total).toBeLessThan(600);
       const subtotal = r.items!.reduce((sum, i) => sum + i.price, 0);
       expect(r.total!).toBeGreaterThanOrEqual(subtotal - 0.01); // items plus tax
       expect(r.total!).toBeLessThanOrEqual(subtotal * 1.08 + 0.01);
     }
-    // Monthly spending stays in a believable range for one person.
+    // Rent comes once a month, and everyday spending stays in a believable range for one person.
     for (const [, month] of byMonth) {
-      const spent = month.reduce((sum, r) => sum + r.total!, 0);
+      expect(month.filter((r) => r.category === "Housing").length).toBeLessThanOrEqual(1);
+      const spent = month.filter((r) => r.category !== "Housing").reduce((sum, r) => sum + r.total!, 0);
       expect(spent).toBeGreaterThan(400);
       expect(spent).toBeLessThan(3000);
     }
@@ -49,7 +50,7 @@ describe("demo receipts", () => {
     expect(pictured).toHaveLength(PICTURED.length + REAL.length);
     // Nothing newer than the oldest of them is a store visit without a picture; only bills and trips.
     const after = receipts.slice(receipts.indexOf(pictured[0]));
-    const billsAndTrips = new Set(["Spectrum", "Duke Energy", "Netflix", "City Water Services", "Spotify", "Delta Air Lines", "Marriott"]);
+    const billsAndTrips = new Set(["Maple Court Apartments", "Spectrum", "Duke Energy", "Netflix", "City Water Services", "Spotify", "Delta Air Lines", "Marriott"]);
     expect(after.every((r) => r.image_path || billsAndTrips.has(r.merchant!))).toBe(true);
     // Every picture is saved with the app.
     expect(readdirSync(DEMO_PICTURE_DIR).sort())

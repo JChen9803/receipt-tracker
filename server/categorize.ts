@@ -12,6 +12,8 @@ const KEYWORDS: Partial<Record<Category, string[]>> = {
   Shopping: ["amazon", "target", "walmart", "best buy", "mall", "store", "apparel"],
   Health: ["pharmacy", "cvs", "walgreens", "clinic", "dental", "medical", "drug"],
   Entertainment: ["cinema", "theater", "theatre", "netflix", "spotify", "concert", "arcade"],
+  // Not plain "rent": it would also match car rentals.
+  Housing: ["apartment", "property management", "leasing office", "landlord", "residences"],
   Utilities: ["electric", "water", "internet", "comcast", "verizon", "at&t", "utility"],
   Travel: ["hotel", "airlines", "airbnb", "airport", "inn", "resort"],
 };

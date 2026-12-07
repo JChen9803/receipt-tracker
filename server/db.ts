@@ -3,7 +3,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import {
-  type AskGroup, type AskRow, type AskSort, type Category, isReviewField, type LineItem, type Receipt, type ReceiptQuery, type ReceiptStatus,
+  type AskGroup, type AskRow, type AskSort, BILL_CATEGORIES, type Category, isReviewField, type LineItem, type Receipt, type ReceiptQuery, type ReceiptStatus,
   type ReceiptCounts, type ReviewField, type SummaryGroup, type SummaryRow, type User, type UserType,
 } from "../shared/types.ts";
 
@@ -413,9 +413,28 @@ export class UserReceipts {
 
   /** Spending per month (oldest first), category or merchant (largest first), for the charts.
    * Receipts without a date or total are left out. */
-  summarize(group: SummaryGroup, start?: string | null, end?: string | null): SummaryRow[] {
-    return this.spendBy(group, { start, end, dated: true }, group === "month" ? "oldest" : "highest")
+  summarize(group: SummaryGroup, start?: string | null, end?: string | null, { bills = true } = {}): SummaryRow[] {
+    const filters: ReceiptFilters = { start, end, dated: true, exclude_categories: bills ? null : [...BILL_CATEGORIES] };
+    const rows = this.spendBy(group, filters, group === "month" ? "oldest" : "highest")
       .map(({ label, total, count }) => ({ label, total, count }));
+    if (group !== "month") return rows;
+    const parts = this.monthParts(filters);
+    return rows.map((r) => ({ ...r, parts: parts.get(r.label) ?? [] }));
+  }
+
+  /** Each month's spending per category (largest first), for the split monthly bars. */
+  private monthParts(filters: ReceiptFilters): Map<string, { label: string; total: number }[]> {
+    const { where, args } = this.filterSql(filters);
+    const sql = `SELECT substr(date, 1, 7) AS month, category, ROUND(SUM(total), 2) AS total
+                 FROM receipts WHERE total IS NOT NULL AND ${where}
+                 GROUP BY month, category ORDER BY month, total DESC, category`;
+    const parts = new Map<string, { label: string; total: number }[]>();
+    for (const r of this.db.prepare(sql).all(...args) as Row[]) {
+      const month = String(r.month);
+      if (!parts.has(month)) parts.set(month, []);
+      parts.get(month)!.push({ label: String(r.category ?? "Other"), total: Number(r.total) });
+    }
+    return parts;
   }
 
   /** WHERE clause for the filters, always limited to this user. Values are bound parameters, never SQL text. */
