@@ -77,8 +77,8 @@ input, select, button, textarea { font: inherit; color: inherit; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
 .dot.ready { background: var(--success); } .dot.fallback { background: #d69a1f; } .dot.unavailable { background: var(--danger); }
 
-/* Fills the space beside the sidebar, centred, up to a comfortable reading width on very wide screens. */
-.main { min-width: 0; width: 100%; max-width: 1440px; margin: 0 auto; padding: 24px 40px 96px; }
+/* Fills the space beside the sidebar, up to a wide cap so very large screens don't stretch cards too far. */
+.main { min-width: 0; width: 100%; max-width: 2200px; margin: 0 auto; padding: 24px 28px 96px; }
 .page-head { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; min-height: 40px; }
 .page-head .spacer { flex: 1; }
 
