@@ -120,6 +120,9 @@ a.merchant-row:hover { background: var(--fill); text-decoration: none; }
 .merchant-main .hbar-fill { display: block; }
 .merchant-side { display: grid; justify-items: end; gap: 2px; font-size: 13px; }
 .merchant-change { font-size: 11px; color: var(--text-3); }
+/* Most frequent purchases: how many times, in place of a category icon. */
+.count-tile { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 11px; font-weight: 600;
+              background: var(--accent-bg); color: var(--accent); }
 
 /* ---------- vs previous period ---------- */
 .compare-total { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }

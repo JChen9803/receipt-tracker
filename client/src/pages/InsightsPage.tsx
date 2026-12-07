@@ -147,23 +147,44 @@ function Comparison({ current, previous }: { current: SummaryRow[]; previous: Su
   );
 }
 
-/** Line items bought on the most receipts, with how often and what they cost in all. */
+/**
+ * The 5 line items on the most receipts: how many times, how many days apart and where they're usually bought, and their
+ * latest price against the first one in the range. An item opens the receipts that have it.
+ */
 function FrequentItems({ rows }: { rows: SummaryRow[] }) {
   if (!rows.length) return <p className="empty">No line items yet. They come from the receipts you scan.</p>;
-  const most = rows[0].count;
+  const shown = rows.slice(0, 5);
+  const most = shown[0].count;
   return (
-    <div className="hbars">
-      {rows.slice(0, 8).map((r, i) => (
-        <div key={r.label}>
-          <div className="hbar-top">
-            <span><span className="row-title">{r.label}</span></span>
-            <span className="num muted">{r.count}× · {money(r.total)}</span>
-          </div>
-          <div className="hbar-track">
-            <div className="hbar-fill" style={{ width: `${(r.count / most) * 100}%`, background: "var(--accent)", animationDelay: `${i * 50}ms` }} />
-          </div>
-        </div>
-      ))}
+    <div className="hbars merchants">
+      {shown.map((r, i) => {
+        const about = [r.everyDays ? `every ${r.everyDays} ${r.everyDays === 1 ? "day" : "days"}` : null, r.merchant ? `mostly ${r.merchant}` : null]
+          .filter(Boolean).join(" · ");
+        const first = r.firstPrice ?? null;
+        const last = r.lastPrice ?? null;
+        const moved = first !== null && last !== null && Math.abs(last - first) >= 0.01;
+        return (
+          <Link key={r.label} className="merchant-row" to={`/receipts?q=${encodeURIComponent(r.label)}`} title={`See receipts with ${r.label}`}>
+            <span className="count-tile num">{r.count}×</span>
+            <span className="merchant-main">
+              <span className="row-title">{r.label}</span>
+              {about && <span className="row-sub">{about}</span>}
+              <span className="hbar-track">
+                <span className="hbar-fill" style={{ width: `${(r.count / most) * 100}%`, background: "var(--accent)", animationDelay: `${i * 50}ms` }} />
+              </span>
+            </span>
+            <span className="merchant-side">
+              {last !== null && <span className="num" title="Latest price">{money(last)}</span>}
+              {moved ? (
+                // A higher price is shown as bad (red), a lower one as good (green).
+                <span className="merchant-change num" style={{ color: last! > first! ? "var(--danger)" : "var(--success)" }}>
+                  {last! > first! ? "▲" : "▼"} was {money(first!)}
+                </span>
+              ) : first !== null && r.count > 1 ? <span className="merchant-change">Steady</span> : null}
+            </span>
+          </Link>
+        );
+      })}
     </div>
   );
 }

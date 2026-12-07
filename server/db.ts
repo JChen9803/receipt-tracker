@@ -427,18 +427,52 @@ export class UserReceipts {
     return rows.map((r) => ({ ...r, parts: parts.get(r.label) ?? [] }));
   }
 
-  /** The line items on the most receipts (an item twice on one receipt counts once), with what they cost in all.
+  /** The line items on the most receipts (an item twice on one receipt counts once), with what they cost in all, their
+   * first and latest price, how many days apart they're usually bought, and the merchant most of them come from.
    * Names are matched ignoring case and surrounding spaces. */
   private frequentItems(filters: ReceiptFilters, limit = 10): SummaryRow[] {
     const { where, args } = this.filterSql(filters);
     const name = "trim(json_extract(item.value, '$.name'))";
-    const sql = `SELECT MIN(${name}) AS label, COUNT(DISTINCT receipts.id) AS count,
-                        ROUND(SUM(COALESCE(json_extract(item.value, '$.price'), 0)), 2) AS total
+    // Oldest first, so the first price seen is the earliest and the last is the latest.
+    const sql = `SELECT receipts.id AS receipt, date, merchant, ${name} AS name, json_extract(item.value, '$.price') AS price
                  FROM receipts, json_each(receipts.items) AS item
                  WHERE total IS NOT NULL AND ${where} AND COALESCE(${name}, '') != ''
-                 GROUP BY lower(${name}) ORDER BY count DESC, total DESC, label LIMIT ?`;
-    return (this.db.prepare(sql).all(...args, limit) as Row[])
-      .map((r) => ({ label: String(r.label), total: Number(r.total), count: Number(r.count) }));
+                 ORDER BY date, receipts.id, item.key`;
+    interface Item {
+      label: string; total: number; receipts: Set<number>; dates: Set<string>; merchants: Map<string, number>;
+      firstPrice: number | null; lastPrice: number | null;
+    }
+    const items = new Map<string, Item>();
+    for (const r of this.db.prepare(sql).all(...args) as Row[]) {
+      const label = String(r.name);
+      const key = label.toLowerCase();
+      const price = typeof r.price === "number" ? r.price : null;
+      const item = items.get(key) ?? { label, total: 0, receipts: new Set(), dates: new Set(), merchants: new Map(), firstPrice: null, lastPrice: null };
+      if (label < item.label) item.label = label; // the same spelling whichever receipt comes first
+      item.total += price ?? 0;
+      if (price !== null) { item.firstPrice ??= price; item.lastPrice = price; }
+      if (!item.receipts.has(Number(r.receipt))) {
+        item.receipts.add(Number(r.receipt));
+        item.dates.add(String(r.date));
+        if (r.merchant) item.merchants.set(String(r.merchant), (item.merchants.get(String(r.merchant)) ?? 0) + 1);
+      }
+      items.set(key, item);
+    }
+    const day = 24 * 60 * 60 * 1000;
+    return [...items.values()]
+      .map((i) => {
+        const dates = [...i.dates].sort();
+        const span = (Date.parse(dates[dates.length - 1]) - Date.parse(dates[0])) / day;
+        const merchant = [...i.merchants].reduce<[string, number] | null>((top, m) => (!top || m[1] > top[1] ? m : top), null);
+        return {
+          label: i.label, total: Math.round(i.total * 100) / 100, count: i.receipts.size,
+          firstPrice: i.firstPrice, lastPrice: i.lastPrice,
+          everyDays: dates.length > 1 ? Math.round(span / (dates.length - 1)) : null,
+          merchant: merchant?.[0] ?? null,
+        };
+      })
+      .sort((a, b) => b.count - a.count || b.total - a.total || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))
+      .slice(0, limit);
   }
 
   /** The category most of each merchant's receipts are in (by count, then by spend), for the merchant icons. */

@@ -206,8 +206,12 @@ describe("search, filters, flags and status", () => {
     expect(await ids("sort=highest&bills=hide&limit=2")).toEqual([4, 3]);
     expect(await ids("sort=bogus")).toEqual([3, 1, 2, 4]); // newest first
     const items = await request(server.app).get("/api/summary?group=item&start=2026-11-01&end=2026-11-30").expect(200);
-    // Bananas: on two receipts (twice on one, spelled two ways), Milk: on one in November.
-    expect(items.body).toEqual([{ label: "Bananas", total: 4.2, count: 2 }, { label: "Milk", total: 4, count: 1 }]);
+    // Bananas: on two receipts (twice on one, spelled two ways), a week apart, cheaper the second time.
+    // Milk: on one receipt in November (Costco's is in October).
+    expect(items.body).toEqual([
+      { label: "Bananas", total: 4.2, count: 2, firstPrice: 1.5, lastPrice: 1.2, everyDays: 7, merchant: "Trader Joe's" },
+      { label: "Milk", total: 4, count: 1, firstPrice: 4, lastPrice: 4, everyDays: null, merchant: "Trader Joe's" },
+    ]);
     await server.close();
   });
 
