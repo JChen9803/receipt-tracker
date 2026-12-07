@@ -112,7 +112,7 @@ export default function InsightsPage() {
   );
 }
 
-/** The range's total against the same number of months before it, and the categories that changed the most. */
+/** The range's total against the same number of months before it, and how each category changed, biggest change first. */
 function Comparison({ current, previous }: { current: SummaryRow[]; previous: SummaryRow[] }) {
   const sum = (rows: SummaryRow[]) => rows.reduce((s, r) => s + r.total, 0);
   const now = sum(current);
@@ -123,9 +123,7 @@ function Comparison({ current, previous }: { current: SummaryRow[]; previous: Su
   const labels = new Set([...current.map((r) => r.label), ...previous.map((r) => r.label)]);
   const moves = [...labels]
     .map((label) => ({ label, diff: (current.find((r) => r.label === label)?.total ?? 0) - (was.get(label) ?? 0) }))
-    .filter((m) => Math.abs(m.diff) >= 0.01)
-    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
-    .slice(0, 5);
+    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff) || a.label.localeCompare(b.label));
   // Spending more is shown as bad (red), less as good (green).
   const tone = (diff: number) => ({ color: diff > 0 ? "var(--danger)" : "var(--success)" });
   return (
@@ -140,7 +138,8 @@ function Comparison({ current, previous }: { current: SummaryRow[]; previous: Su
         {moves.map((m) => (
           <div key={m.label} className="compare-row">
             <span><CategoryTile category={m.label} size={22} /><span className="row-title">{m.label}</span></span>
-            <span className="num" style={tone(m.diff)}>{m.diff > 0 ? "▲" : "▼"} {money(Math.abs(m.diff))}</span>
+            {Math.abs(m.diff) < 0.01 ? <span className="muted">Same</span>
+              : <span className="num" style={tone(m.diff)}>{m.diff > 0 ? "▲" : "▼"} {money(Math.abs(m.diff))}</span>}
           </div>
         ))}
       </div>
