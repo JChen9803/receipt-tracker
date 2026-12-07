@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tab icon: a paper receipt with a torn bottom edge, on the app's blue. -->
+  <rect width="32" height="32" rx="8" fill="#2f6fde"/>
+  <path d="M8 6h16v19l-2 2-2-2-2 2-2-2-2 2-2-2-2 2-2-2z" fill="#fff"/>
+  <rect x="11" y="10" width="10" height="2" rx="1" fill="#2f6fde"/>
+  <rect x="11" y="14" width="7" height="2" rx="1" fill="#9db9ef"/>
+  <rect x="11" y="18" width="10" height="2" rx="1" fill="#9db9ef"/>
+</svg>
