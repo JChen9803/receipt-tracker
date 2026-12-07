@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router";
 import { AppStateProvider } from "./appState.tsx";
+import { AuthGate } from "./auth.tsx";
 import { Layout } from "./components/Layout.tsx";
 import { FlashProvider } from "./flash.tsx";
 import Dashboard from "./pages/Dashboard.tsx";
@@ -12,6 +13,7 @@ import SettingsPage from "./pages/SettingsPage.tsx";
 export default function App() {
   return (
     <FlashProvider>
+      <AuthGate>
       <AppStateProvider>
         <Layout>
           <Routes>
@@ -24,6 +26,7 @@ export default function App() {
           </Routes>
         </Layout>
       </AppStateProvider>
+      </AuthGate>
     </FlashProvider>
   );
 }

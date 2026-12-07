@@ -3,12 +3,13 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { unlink, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
-import express, { type ErrorRequestHandler, type Request } from "express";
+import express, { type ErrorRequestHandler, type Request, type Response } from "express";
 import multer from "multer";
 import { isCategory, type ParserStatus, type ReceiptQuery, type ReceiptUpdate, type UploadResult } from "../shared/types.ts";
 import { Assistant, AssistantUnavailableError, type ChatFn, MAX_QUESTION_LENGTH } from "./assistant.ts";
+import { authRoutes, currentUser, requireUser } from "./auth.ts";
 import { categorize, rememberCorrection } from "./categorize.ts";
-import { isSummaryGroup, ReceiptDb } from "./db.ts";
+import { isSummaryGroup, ReceiptDb, type UserReceipts } from "./db.ts";
 import { getParser, type ParsedReceipt, type ReceiptParser } from "./parsers/index.ts";
 import { chatJson, ollamaConfig } from "./parsers/ollama.ts";
 import { isValidDate, parseMoney } from "./validate.ts";
@@ -29,12 +30,20 @@ export function createApp(config: AppConfig) {
   const db = new ReceiptDb(config.dbPath);
   const parser = config.parser ?? getParser();
   const ollama = ollamaConfig({ timeoutMs: 120_000 });
-  const assistant = new Assistant(db, config.assistantChat ?? ((messages, format) => chatJson(ollama, messages, format)));
+  const chat: ChatFn = config.assistantChat ?? ((messages, format) => chatJson(ollama, messages, format));
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
 
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "100kb" }));
+
+  // ---------- sign-in ----------
+  // /api/auth/* is open; everything else under /api, and the receipt photos, needs a signed-in user.
+  authRoutes(app, db);
+  const signedIn = requireUser(db);
+  app.use("/api", signedIn);
+  /** The signed-in user's receipts. Every receipt route goes through this, so nobody sees anyone else's. */
+  const mine = (res: Response): UserReceipts => db.forUser(currentUser(res).id);
 
   // ---------- receipts ----------
   app.get("/api/receipts", (req, res) => {
@@ -48,7 +57,7 @@ export function createApp(config: AppConfig) {
       category: isCategory(category) ? category : null,
       limit: typeof limit === "string" && /^\d+$/.test(limit) ? Math.min(Number(limit), 500) : null,
     };
-    res.json(db.listReceipts(query));
+    res.json(mine(res).listReceipts(query));
   });
 
   app.get("/api/status", async (_req, res) => {
@@ -58,11 +67,11 @@ export function createApp(config: AppConfig) {
   });
 
   app.get("/api/receipts/count", (_req, res) => {
-    res.json(db.countReceipts());
+    res.json(mine(res).countReceipts());
   });
 
   app.get("/api/receipts/:id", (req, res) => {
-    const receipt = db.getReceipt(Number(req.params.id));
+    const receipt = mine(res).getReceipt(Number(req.params.id));
     if (!receipt) return void res.status(404).json({ error: "Receipt not found." });
     res.json(receipt);
   });
@@ -78,7 +87,8 @@ export function createApp(config: AppConfig) {
     }
 
     const imageHash = createHash("sha256").update(file.buffer).digest("hex");
-    const dup = db.findByHash(imageHash);
+    const receipts = mine(res);
+    const dup = receipts.findByHash(imageHash);
     if (dup) return void res.status(409).json({ error: "That receipt was already uploaded.", id: dup.id });
 
     const filename = `${randomUUID().replace(/-/g, "")}${ext}`; // never trust the client's filename
@@ -96,17 +106,18 @@ export function createApp(config: AppConfig) {
       warning = `Couldn't read that receipt automatically (${kind}). Fill in the details manually.`;
     }
 
-    const category = categorize(db, parsed.merchant, parsed.raw_text, parsed.category);
-    const id = db.insertReceipt({
+    const category = categorize(receipts, parsed.merchant, parsed.raw_text, parsed.category);
+    const id = receipts.insertReceipt({
       ...parsed, category, image_path: filename, image_hash: imageHash, status: "needs_review",
     });
-    const body: UploadResult = { receipt: db.getReceipt(id)!, warning };
+    const body: UploadResult = { receipt: receipts.getReceipt(id)!, warning };
     res.status(201).json(body);
   });
 
   app.patch("/api/receipts/:id", (req, res) => {
     const id = Number(req.params.id);
-    const receipt = db.getReceipt(id);
+    const receipts = mine(res);
+    const receipt = receipts.getReceipt(id);
     if (!receipt) return void res.status(404).json({ error: "Receipt not found." });
 
     const body = (req.body ?? {}) as Partial<ReceiptUpdate>;
@@ -117,13 +128,13 @@ export function createApp(config: AppConfig) {
     if (date && !isValidDate(date)) return void res.status(400).json({ error: "Date must look like YYYY-MM-DD." });
     const merchant = String(body.merchant ?? "").trim() || null;
 
-    db.updateReceipt(id, { merchant, date, total: total.value, category, status: "confirmed", flags: [] });
-    if (category !== receipt.category) rememberCorrection(db, merchant, category); // learn from the correction
-    res.json(db.getReceipt(id));
+    receipts.updateReceipt(id, { merchant, date, total: total.value, category, status: "confirmed", flags: [] });
+    if (category !== receipt.category) rememberCorrection(receipts, merchant, category); // learn from the correction
+    res.json(receipts.getReceipt(id));
   });
 
   app.delete("/api/receipts/:id", async (req, res) => {
-    const image = db.deleteReceipt(Number(req.params.id));
+    const image = mine(res).deleteReceipt(Number(req.params.id));
     if (image) await unlink(join(config.uploadDir, basename(image))).catch(() => {});
     res.status(204).end();
   });
@@ -136,7 +147,7 @@ export function createApp(config: AppConfig) {
       return void res.status(400).json({ error: `Keep questions under ${MAX_QUESTION_LENGTH} characters.` });
     }
     try {
-      res.json(await assistant.ask(question));
+      res.json(await new Assistant(mine(res), chat).ask(question));
     } catch (err) {
       if (!(err instanceof AssistantUnavailableError)) throw err;
       console.error("assistant unavailable", err.message);
@@ -149,13 +160,23 @@ export function createApp(config: AppConfig) {
     const group = req.query.group ?? "month";
     if (!isSummaryGroup(group)) return void res.status(400).json({ error: `unsupported group_by: ${String(group)}` });
     const { start, end } = dateArgs(req);
-    res.json(db.summarize(group, start, end));
+    res.json(mine(res).summarize(group, start, end));
   });
 
   app.use("/api", (_req, res) => void res.status(404).json({ error: "Not found." }));
 
-  // Receipt images. dotfiles are refused and paths can't escape the folder.
-  app.use("/uploads", express.static(config.uploadDir, { fallthrough: false, index: false }));
+  // Receipt photos, only to the user whose receipt it is. The name must be a plain file name the database knows.
+  app.get("/uploads/:file", signedIn, (req, res) => {
+    const file = String(req.params.file);
+    if (file !== basename(file) || file.startsWith(".") || !mine(res).ownsImage(file)) {
+      return void res.status(404).json({ error: "Not found." });
+    }
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.sendFile(join(config.uploadDir, file), (err) => {
+      if (err && !res.headersSent) res.status(404).json({ error: "Not found." });
+    });
+  });
+  app.use("/uploads", (_req, res) => void res.status(404).json({ error: "Not found." }));
 
   const onError: ErrorRequestHandler = (err, _req, res, _next) => {
     if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
@@ -170,6 +191,8 @@ export function createApp(config: AppConfig) {
 
   return {
     app,
+    /** For tests: the database behind the app. */
+    db,
     async close() {
       await parser.close?.();
       db.close();

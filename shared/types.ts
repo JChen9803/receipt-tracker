@@ -90,6 +90,46 @@ export interface ReceiptUpdate {
   category: string;
 }
 
+// ---------- users and sign-in ----------
+
+/** admin: can add users. user: a normal account. Everyone only sees their own receipts. */
+export const USER_TYPES = ["admin", "user"] as const;
+export type UserType = (typeof USER_TYPES)[number];
+
+export function isUserType(value: unknown): value is UserType {
+  return typeof value === "string" && (USER_TYPES as readonly string[]).includes(value);
+}
+
+export interface User {
+  id: number;
+  username: string;
+  type: UserType;
+  created_at: string;
+}
+
+/** GET /api/auth/session: who is signed in, and whether the first (admin) account still needs creating. */
+export interface AuthState {
+  user: User | null;
+  needsSetup: boolean;
+}
+
+/** Body for login, setup and adding a user. */
+export interface Credentials {
+  username: string;
+  password: string;
+}
+
+export interface NewUser extends Credentials {
+  type: UserType;
+}
+
+export interface PasswordChange {
+  current: string;
+  next: string;
+}
+
+export const MIN_PASSWORD_LENGTH = 8;
+
 export interface ApiError {
   error: string;
   /** For duplicate uploads: the id of the receipt that already exists. */

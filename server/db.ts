@@ -1,13 +1,29 @@
 /** SQLite storage layer, using Node's built-in node:sqlite (no native addon to build). */
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import {
   type AskGroup, type AskRow, type AskSort, type Category, isReviewField, type LineItem, type Receipt, type ReceiptQuery, type ReceiptStatus,
-  type ReceiptCounts, type ReviewField, type SummaryGroup, type SummaryRow,
+  type ReceiptCounts, type ReviewField, type SummaryGroup, type SummaryRow, type User, type UserType,
 } from "../shared/types.ts";
 
 const SCHEMA = `
+-- People who can sign in. type: admin (can add users) or user.
+CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,     -- scrypt, see server/auth.ts
+    type          TEXT NOT NULL DEFAULT 'user' CHECK (type IN ('admin', 'user')),
+    created_at    TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Signed-in browsers. id is the sha256 of the cookie's token, so the database alone can't be used to sign in.
+CREATE TABLE IF NOT EXISTS sessions (
+    id          TEXT PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at  TEXT NOT NULL       -- ISO timestamp
+);
+
 CREATE TABLE IF NOT EXISTS receipts (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     merchant    TEXT,
@@ -17,18 +33,32 @@ CREATE TABLE IF NOT EXISTS receipts (
     category    TEXT DEFAULT 'Other',
     items       TEXT DEFAULT '[]', -- JSON list of {name, price}
     image_path  TEXT,
-    image_hash  TEXT UNIQUE,       -- sha256, used for duplicate detection
+    image_hash  TEXT,              -- sha256, used for duplicate detection (per user)
     raw_text    TEXT,
     status      TEXT DEFAULT 'needs_review',  -- needs_review | confirmed
-    created_at  TEXT DEFAULT CURRENT_TIMESTAMP
+    created_at  TEXT DEFAULT CURRENT_TIMESTAMP,
+    flags       TEXT DEFAULT '[]', -- JSON list of ReviewField
+    user_id     INTEGER REFERENCES users(id)  -- NULL only for receipts from before sign-in existed, until setup claims them
 );
 
--- "Trader Joe's -> Groceries": remembered from user corrections
+-- "Trader Joe's -> Groceries": remembered from each user's own corrections
 CREATE TABLE IF NOT EXISTS merchant_rules (
-    merchant_key TEXT PRIMARY KEY,
-    category     TEXT NOT NULL
+    user_id      INTEGER REFERENCES users(id),
+    merchant_key TEXT NOT NULL,
+    category     TEXT NOT NULL,
+    UNIQUE (user_id, merchant_key)
 );
 `;
+
+/** Created after any migration, since older databases don't have user_id until then. */
+const INDEXES = `
+CREATE UNIQUE INDEX IF NOT EXISTS receipts_user_hash ON receipts(user_id, image_hash);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+`;
+
+/** Receipt columns from before users existed, copied over when an older table is rebuilt. */
+const OLD_RECEIPT_COLUMNS =
+  "id, merchant, date, total, currency, category, items, image_path, image_hash, raw_text, status, created_at, flags";
 
 interface NewReceipt {
   merchant?: string | null;
@@ -63,11 +93,6 @@ type ReceiptFields = Partial<Pick<Receipt, "merchant" | "date" | "total" | "curr
 
 const UPDATABLE = new Set(["merchant", "date", "total", "currency", "category", "status", "flags"]);
 
-/** Columns added after the first release, created on startup if an older database lacks them. */
-const MIGRATIONS: [column: string, definition: string][] = [
-  ["flags", "TEXT DEFAULT '[]'"], // JSON list of ReviewField
-];
-
 // Whitelist: never interpolate user input into SQL.
 const GROUP_EXPRS: Record<SummaryGroup, string> = {
   month: "substr(date, 1, 7)",
@@ -81,18 +106,60 @@ export function isSummaryGroup(value: unknown): value is SummaryGroup {
 
 type Row = Record<string, SQLInputValue>;
 
+/** The database: users and sign-in sessions here; receipts through forUser(), which only sees that user's rows. */
 export class ReceiptDb {
   private db: DatabaseSync;
 
   constructor(path: string) {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+    const existed = path !== ":memory:" && existsSync(path);
     this.db = new DatabaseSync(path);
+    this.db.exec("PRAGMA foreign_keys = ON");
     this.db.exec(SCHEMA);
-    const columns = new Set(
-      (this.db.prepare("PRAGMA table_info(receipts)").all() as Row[]).map((c) => String(c.name)),
-    );
-    for (const [column, definition] of MIGRATIONS) {
-      if (!columns.has(column)) this.db.exec(`ALTER TABLE receipts ADD COLUMN ${column} ${definition}`);
+    this.migrate(existed ? path : null);
+    this.db.exec(INDEXES);
+  }
+
+  /** Brings a database from an older version up to date. `path` is set for an existing file, which is backed up first. */
+  private migrate(path: string | null): void {
+    const columns = (table: string) =>
+      new Set((this.db.prepare(`PRAGMA table_info(${table})`).all() as Row[]).map((c) => String(c.name)));
+
+    // Review flags (added after the first release).
+    if (!columns("receipts").has("flags")) this.db.exec("ALTER TABLE receipts ADD COLUMN flags TEXT DEFAULT '[]'");
+
+    // Users: receipts and merchant rules get a user_id. Rebuilt (not altered) so duplicate detection becomes per user.
+    const receiptsNeedUser = !columns("receipts").has("user_id");
+    const rulesNeedUser = !columns("merchant_rules").has("user_id");
+    if (!receiptsNeedUser && !rulesNeedUser) return;
+    if (path) {
+      const backup = `${path}.before-users.bak`;
+      if (!existsSync(backup)) this.db.prepare("VACUUM INTO ?").run(backup);
+    }
+    this.db.exec("PRAGMA foreign_keys = OFF");
+    this.db.exec("BEGIN");
+    try {
+      if (receiptsNeedUser) {
+        const definition = SCHEMA.slice(SCHEMA.indexOf("CREATE TABLE IF NOT EXISTS receipts"), SCHEMA.indexOf("-- \"Trader Joe's"))
+          .replace("CREATE TABLE IF NOT EXISTS receipts", "CREATE TABLE receipts_new");
+        this.db.exec(definition);
+        this.db.exec(`INSERT INTO receipts_new (${OLD_RECEIPT_COLUMNS}) SELECT ${OLD_RECEIPT_COLUMNS} FROM receipts`);
+        this.db.exec("DROP TABLE receipts");
+        this.db.exec("ALTER TABLE receipts_new RENAME TO receipts");
+      }
+      if (rulesNeedUser) {
+        this.db.exec(`CREATE TABLE merchant_rules_new (
+          user_id INTEGER REFERENCES users(id), merchant_key TEXT NOT NULL, category TEXT NOT NULL, UNIQUE (user_id, merchant_key))`);
+        this.db.exec("INSERT INTO merchant_rules_new (merchant_key, category) SELECT merchant_key, category FROM merchant_rules");
+        this.db.exec("DROP TABLE merchant_rules");
+        this.db.exec("ALTER TABLE merchant_rules_new RENAME TO merchant_rules");
+      }
+      this.db.exec("COMMIT");
+    } catch (err) {
+      this.db.exec("ROLLBACK");
+      throw err;
+    } finally {
+      this.db.exec("PRAGMA foreign_keys = ON");
     }
   }
 
@@ -100,16 +167,101 @@ export class ReceiptDb {
     this.db.close();
   }
 
+  /** Receipts and merchant rules belonging to one user. */
+  forUser(userId: number): UserReceipts {
+    return new UserReceipts(this.db, userId);
+  }
+
+  // ---------- users ----------
+
+  userCount(): number {
+    return Number((this.db.prepare("SELECT COUNT(*) AS n FROM users").get() as Row).n);
+  }
+
+  /** Adds a user. Returns null if the username is taken (names are compared ignoring case). */
+  createUser(username: string, passwordHash: string, type: UserType): User | null {
+    const result = this.db
+      .prepare("INSERT INTO users (username, password_hash, type) VALUES (?, ?, ?) ON CONFLICT(username) DO NOTHING")
+      .run(username, passwordHash, type);
+    return result.changes ? this.getUser(Number(result.lastInsertRowid)) : null;
+  }
+
+  /** First-run setup: the first account is an admin, and it gets every receipt and rule from before sign-in existed.
+   * Returns null if a user already exists. */
+  createFirstAdmin(username: string, passwordHash: string): User | null {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      if (this.userCount() > 0) { this.db.exec("ROLLBACK"); return null; }
+      const user = this.createUser(username, passwordHash, "admin")!;
+      this.db.prepare("UPDATE receipts SET user_id = ? WHERE user_id IS NULL").run(user.id);
+      this.db.prepare("UPDATE merchant_rules SET user_id = ? WHERE user_id IS NULL").run(user.id);
+      this.db.exec("COMMIT");
+      return user;
+    } catch (err) {
+      this.db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+
+  getUser(id: number): User | null {
+    const row = this.db.prepare("SELECT id, username, type, created_at FROM users WHERE id = ?").get(id) as Row | undefined;
+    return row ? toUser(row) : null;
+  }
+
+  /** The user and their password hash, for signing in. */
+  findLogin(username: string): { user: User; passwordHash: string } | null {
+    const row = this.db.prepare("SELECT * FROM users WHERE username = ?").get(username) as Row | undefined;
+    return row ? { user: toUser(row), passwordHash: String(row.password_hash) } : null;
+  }
+
+  listUsers(): User[] {
+    return (this.db.prepare("SELECT id, username, type, created_at FROM users ORDER BY id").all() as Row[]).map(toUser);
+  }
+
+  setPassword(userId: number, passwordHash: string): void {
+    this.db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(passwordHash, userId);
+  }
+
+  // ---------- sessions ----------
+
+  createSession(id: string, userId: number, expiresAt: Date): void {
+    this.db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(new Date().toISOString());
+    this.db.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)").run(id, userId, expiresAt.toISOString());
+  }
+
+  /** The signed-in user for a session, or null if there's no such session or it has expired. */
+  sessionUser(id: string): User | null {
+    const row = this.db.prepare(
+      `SELECT u.id, u.username, u.type, u.created_at FROM sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.id = ? AND s.expires_at > ?`,
+    ).get(id, new Date().toISOString()) as Row | undefined;
+    return row ? toUser(row) : null;
+  }
+
+  deleteSession(id: string): void {
+    this.db.prepare("DELETE FROM sessions WHERE id = ?").run(id);
+  }
+
+  /** Signs a user out everywhere, except the session given. */
+  deleteOtherSessions(userId: number, keep: string | null): void {
+    this.db.prepare("DELETE FROM sessions WHERE user_id = ? AND id IS NOT ?").run(userId, keep);
+  }
+}
+
+/** One user's receipts. Every query here is limited to rows with this user's id. */
+export class UserReceipts {
+  constructor(private db: DatabaseSync, readonly userId: number) {}
+
   insertReceipt(r: NewReceipt): number {
     const result = this.db
       .prepare(
         `INSERT INTO receipts
-           (merchant, date, total, currency, category, items,
+           (user_id, merchant, date, total, currency, category, items,
             image_path, image_hash, raw_text, status, flags)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       )
       .run(
-        r.merchant ?? null, r.date ?? null, r.total ?? null,
+        this.userId, r.merchant ?? null, r.date ?? null, r.total ?? null,
         r.currency ?? "USD", r.category ?? "Other", JSON.stringify(r.items ?? []),
         r.image_path ?? null, r.image_hash ?? null, r.raw_text ?? null,
         r.status ?? "needs_review", JSON.stringify(r.flags ?? []),
@@ -118,17 +270,22 @@ export class ReceiptDb {
   }
 
   findByHash(imageHash: string): { id: number } | undefined {
-    const row = this.db.prepare("SELECT id FROM receipts WHERE image_hash = ?").get(imageHash) as Row | undefined;
+    const row = this.db.prepare("SELECT id FROM receipts WHERE image_hash = ? AND user_id = ?").get(imageHash, this.userId) as Row | undefined;
     return row ? { id: Number(row.id) } : undefined;
   }
 
   getReceipt(id: number): Receipt | null {
-    const row = this.db.prepare("SELECT * FROM receipts WHERE id = ?").get(id) as Row | undefined;
+    const row = this.db.prepare("SELECT * FROM receipts WHERE id = ? AND user_id = ?").get(id, this.userId) as Row | undefined;
     return row ? toReceipt(row) : null;
   }
 
+  /** True if this image file belongs to one of this user's receipts. */
+  ownsImage(filename: string): boolean {
+    return !!this.db.prepare("SELECT 1 FROM receipts WHERE image_path = ? AND user_id = ?").get(filename, this.userId);
+  }
+
   listReceipts(query: ReceiptFilters = {}): Receipt[] {
-    const { where, args } = filterSql(query);
+    const { where, args } = this.filterSql(query);
     let sql = `SELECT * FROM receipts WHERE ${where} ORDER BY ${LIST_ORDER[query.sort ?? "newest"]}`;
     if (query.limit && query.limit > 0) { sql += " LIMIT ?"; args.push(Math.floor(query.limit)); }
     return (this.db.prepare(sql).all(...args) as Row[]).map(toReceipt);
@@ -137,7 +294,7 @@ export class ReceiptDb {
   /** Total, count and average spent, overall (group "none") or per category, merchant or month.
    * Only receipts with a total count, and month groups also need a date. No limit means every group. */
   spendBy(group: AskGroup, filters: ReceiptFilters, sort: AskSort, limit?: number): AskRow[] {
-    const { where, args } = filterSql({ ...filters, dated: filters.dated || group === "month" });
+    const { where, args } = this.filterSql({ ...filters, dated: filters.dated || group === "month" });
     const expr = group === "none" ? "'All'" : GROUP_EXPRS[group];
     const order = sort === "lowest" ? "total ASC"
       : sort === "oldest" && group === "month" ? "label ASC"
@@ -160,9 +317,9 @@ export class ReceiptDb {
   /** Distinct stores, most-visited first, each with the category most of its receipts are in. */
   merchantStores(limit: number): { name: string; category: Category }[] {
     const rows = this.db.prepare(
-      `SELECT merchant, category, COUNT(*) AS n FROM receipts WHERE merchant IS NOT NULL AND trim(merchant) != ''
+      `SELECT merchant, category, COUNT(*) AS n FROM receipts WHERE user_id = ? AND merchant IS NOT NULL AND trim(merchant) != ''
        GROUP BY merchant, category`,
-    ).all() as Row[];
+    ).all(this.userId) as Row[];
     const stores = new Map<string, { name: string; category: Category; visits: number; top: number }>();
     for (const r of rows) {
       const name = String(r.merchant);
@@ -183,8 +340,8 @@ export class ReceiptDb {
       `SELECT COUNT(*) AS total,
               COALESCE(SUM(status = 'needs_review'), 0) AS needs_review,
               COALESCE(SUM(status = 'confirmed'), 0) AS confirmed
-       FROM receipts`,
-    ).get() as Row;
+       FROM receipts WHERE user_id = ?`,
+    ).get(this.userId) as Row;
     return { total: Number(row.total), needs_review: Number(row.needs_review), confirmed: Number(row.confirmed) };
   }
 
@@ -193,31 +350,32 @@ export class ReceiptDb {
     if (!entries.length) return;
     const sets = entries.map(([k]) => `${k} = ?`).join(", ");
     this.db
-      .prepare(`UPDATE receipts SET ${sets} WHERE id = ?`)
-      .run(...entries.map(([k, v]) => (k === "flags" ? JSON.stringify(v ?? []) : (v ?? null)) as SQLInputValue), id);
+      .prepare(`UPDATE receipts SET ${sets} WHERE id = ? AND user_id = ?`)
+      .run(...entries.map(([k, v]) => (k === "flags" ? JSON.stringify(v ?? []) : (v ?? null)) as SQLInputValue), id, this.userId);
   }
 
   /** Deletes the receipt and returns its image filename, if there was one. */
   deleteReceipt(id: number): string | null {
-    const row = this.db.prepare("SELECT image_path FROM receipts WHERE id = ?").get(id) as Row | undefined;
-    this.db.prepare("DELETE FROM receipts WHERE id = ?").run(id);
-    return row ? ((row.image_path as string | null) ?? null) : null;
+    const row = this.db.prepare("SELECT image_path FROM receipts WHERE id = ? AND user_id = ?").get(id, this.userId) as Row | undefined;
+    if (!row) return null;
+    this.db.prepare("DELETE FROM receipts WHERE id = ? AND user_id = ?").run(id, this.userId);
+    return (row.image_path as string | null) ?? null;
   }
 
   getMerchantRule(merchantKey: string): Category | null {
     const row = this.db
-      .prepare("SELECT category FROM merchant_rules WHERE merchant_key = ?")
-      .get(merchantKey) as Row | undefined;
+      .prepare("SELECT category FROM merchant_rules WHERE user_id = ? AND merchant_key = ?")
+      .get(this.userId, merchantKey) as Row | undefined;
     return row ? (row.category as Category) : null;
   }
 
   setMerchantRule(merchantKey: string, category: Category): void {
     this.db
       .prepare(
-        `INSERT INTO merchant_rules (merchant_key, category) VALUES (?, ?)
-         ON CONFLICT(merchant_key) DO UPDATE SET category = excluded.category`,
+        `INSERT INTO merchant_rules (user_id, merchant_key, category) VALUES (?, ?, ?)
+         ON CONFLICT(user_id, merchant_key) DO UPDATE SET category = excluded.category`,
       )
-      .run(merchantKey, category);
+      .run(this.userId, merchantKey, category);
   }
 
   /** Spending per month (oldest first), category or merchant (largest first), for the charts.
@@ -225,6 +383,41 @@ export class ReceiptDb {
   summarize(group: SummaryGroup, start?: string | null, end?: string | null): SummaryRow[] {
     return this.spendBy(group, { start, end, dated: true }, group === "month" ? "oldest" : "highest")
       .map(({ label, total, count }) => ({ label, total, count }));
+  }
+
+  /** WHERE clause for the filters, always limited to this user. Values are bound parameters, never SQL text. */
+  private filterSql(query: ReceiptFilters): { where: string; args: SQLInputValue[] } {
+    const parts = ["user_id = ?"];
+    const args: SQLInputValue[] = [this.userId];
+    if (query.start) { parts.push("date >= ?"); args.push(query.start); }
+    if (query.end) { parts.push("date <= ?"); args.push(query.end); }
+    if (query.dated) parts.push("date IS NOT NULL");
+    if (query.status) { parts.push("status = ?"); args.push(query.status); }
+    if (query.category) { parts.push("category = ?"); args.push(query.category); }
+    if (query.exclude_categories?.length) {
+      parts.push(`category NOT IN (${query.exclude_categories.map(() => "?").join(", ")})`);
+      args.push(...query.exclude_categories);
+    }
+    const q = query.q?.trim();
+    if (q) {
+      // Plain LIKE search over merchant, line items (stored as JSON text) and the total.
+      const like = likeArg(q);
+      parts.push("(merchant LIKE ? ESCAPE '!' OR items LIKE ? ESCAPE '!' OR printf('%.2f', total) LIKE ? ESCAPE '!')");
+      args.push(like, like, like);
+    }
+    const merchant = query.merchant?.trim();
+    if (merchant) { parts.push("merchant LIKE ? ESCAPE '!'"); args.push(likeArg(merchant)); }
+    if (query.merchants) {
+      parts.push(query.merchants.length ? `merchant IN (${query.merchants.map(() => "?").join(", ")})` : "0 = 1");
+      args.push(...query.merchants);
+    }
+    const item = query.item?.trim();
+    if (item) {
+      // Items are stored as JSON; match only item names, not prices or keys.
+      parts.push("EXISTS (SELECT 1 FROM json_each(receipts.items) WHERE json_extract(value, '$.name') LIKE ? ESCAPE '!')");
+      args.push(likeArg(item));
+    }
+    return { where: parts.join(" AND "), args };
   }
 }
 
@@ -238,39 +431,13 @@ const LIST_ORDER: Record<AskSort, string> = {
 /** "!" escapes LIKE wildcards, so searching "50%" means the text "50%". */
 const likeArg = (s: string) => `%${s.replace(/[!%_]/g, (c) => `!${c}`)}%`;
 
-/** WHERE clause for ReceiptQuery filters. Values are always bound parameters, never SQL text. */
-function filterSql(query: ReceiptFilters): { where: string; args: SQLInputValue[] } {
-  const parts = ["1=1"];
-  const args: SQLInputValue[] = [];
-  if (query.start) { parts.push("date >= ?"); args.push(query.start); }
-  if (query.end) { parts.push("date <= ?"); args.push(query.end); }
-  if (query.dated) parts.push("date IS NOT NULL");
-  if (query.status) { parts.push("status = ?"); args.push(query.status); }
-  if (query.category) { parts.push("category = ?"); args.push(query.category); }
-  if (query.exclude_categories?.length) {
-    parts.push(`category NOT IN (${query.exclude_categories.map(() => "?").join(", ")})`);
-    args.push(...query.exclude_categories);
-  }
-  const q = query.q?.trim();
-  if (q) {
-    // Plain LIKE search over merchant, line items (stored as JSON text) and the total.
-    const like = likeArg(q);
-    parts.push("(merchant LIKE ? ESCAPE '!' OR items LIKE ? ESCAPE '!' OR printf('%.2f', total) LIKE ? ESCAPE '!')");
-    args.push(like, like, like);
-  }
-  const merchant = query.merchant?.trim();
-  if (merchant) { parts.push("merchant LIKE ? ESCAPE '!'"); args.push(likeArg(merchant)); }
-  if (query.merchants) {
-    parts.push(query.merchants.length ? `merchant IN (${query.merchants.map(() => "?").join(", ")})` : "0 = 1");
-    args.push(...query.merchants);
-  }
-  const item = query.item?.trim();
-  if (item) {
-    // Items are stored as JSON; match only item names, not prices or keys.
-    parts.push("EXISTS (SELECT 1 FROM json_each(receipts.items) WHERE json_extract(value, '$.name') LIKE ? ESCAPE '!')");
-    args.push(likeArg(item));
-  }
-  return { where: parts.join(" AND "), args };
+function toUser(row: Row): User {
+  return {
+    id: Number(row.id),
+    username: String(row.username),
+    type: row.type === "admin" ? "admin" : "user",
+    created_at: String(row.created_at ?? ""),
+  };
 }
 
 function toReceipt(row: Row): Receipt {

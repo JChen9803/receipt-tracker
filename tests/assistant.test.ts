@@ -1,10 +1,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Express } from "express";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { amountsCheckOut, type ChatFn, normalizePlan, resolvePeriod } from "../server/assistant.ts";
 import { createApp } from "../server/app.ts";
+import { addUser, as } from "./helpers.ts";
 import type { ParsedReceipt } from "../server/parsers/types.ts";
 
 const RECEIPTS: Partial<ParsedReceipt>[] = [
@@ -16,6 +18,8 @@ const RECEIPTS: Partial<ParsedReceipt>[] = [
 
 let dir: string;
 let server: ReturnType<typeof createApp>;
+/** The app, signed in as the admin. */
+let app: Express;
 /** Each test sets what the fake model returns for the plan, store-matching and answer calls. */
 let plan: unknown;
 let storeMatch: unknown;
@@ -52,8 +56,9 @@ beforeEach(async () => {
       parse: async () => ({ merchant: null, date: null, total: null, currency: "USD", items: [], raw_text: "", ...RECEIPTS[n++] }),
     },
   });
+  app = as(server, addUser(server, "admin"));
   for (const b of ["a", "b", "c", "d"]) {
-    await request(server.app).post("/api/receipts").attach("receipt", Buffer.from(b), "r.png").expect(201);
+    await request(app).post("/api/receipts").attach("receipt", Buffer.from(b), "r.png").expect(201);
   }
 });
 
@@ -62,7 +67,7 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const ask = (question: string) => request(server.app).post("/api/ask").send({ question });
+const ask = (question: string) => request(app).post("/api/ask").send({ question });
 
 describe("POST /api/ask", () => {
   it("answers a total with the model's wording when its amounts check out", async () => {

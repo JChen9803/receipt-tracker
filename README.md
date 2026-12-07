@@ -46,8 +46,18 @@ Receipts live only in the two volumes, never in the image. To run it on a home s
 | `OLLAMA_HOST` | `http://127.0.0.1:11434` | Where Ollama runs. Point it at another PC or a server on your network |
 | `OLLAMA_MODEL` | `bonsai-2:9b` | Any Ollama vision model. `lfm3-vl:2b` is smaller and faster but missed some dates in testing |
 | `OLLAMA_TIMEOUT_MS` | `180000` | How long to wait for one receipt. The first one after Ollama starts also loads the model |
+| `DATA_DIR` | `data` | Folder for the database. Handy for trying a change on a copy |
+| `UPLOAD_DIR` | `uploads` | Folder for the receipt photos |
 
 Check that Ollama uses your GPU with `ollama ps` (the PROCESSOR column should say GPU). On CPU a receipt takes about a minute instead of a couple of seconds.
+
+### Accounts
+
+The first time you open the app it asks you to create an account. That first account is the **admin**, and it keeps any receipts that were already in the app. The admin adds other people in **Settings → People**, as a normal **user** or another admin.
+
+Everyone only sees their own receipts, photos, charts and Ask answers. Category corrections are remembered per person too. Change your password in **Settings → Your account**; doing so signs out your other browsers.
+
+The first start after updating to this version backs up the database to `data/receipts.db.before-users.bak` before adding accounts to it.
 
 ## How it works
 
@@ -72,7 +82,8 @@ upload -> parser (image -> structured data) -> categorizer -> SQLite -> review s
 ## Next steps
 
 - [ ] Evaluation script: run both parsers on labeled receipts (SROIE / CORD datasets) and report field-level accuracy
-- [ ] Login so each user only sees their own receipts
+- [x] Login so each user only sees their own receipts
+- [ ] Let the admin reset someone's password or remove an account
 - [ ] Budgets per category, CSV export
 - [ ] Deploy (Render / Fly.io / Hugging Face Spaces)
 

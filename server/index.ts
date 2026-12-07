@@ -1,7 +1,7 @@
 /** Starts the server. In development Vite serves the React app from the same port
  * with hot reload; in production (NODE_ENV=production) the built client/dist is served. */
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { createApp } from "./app.ts";
@@ -10,9 +10,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = Number(process.env.PORT ?? 5000);
 const production = process.env.NODE_ENV === "production";
 
+// DATA_DIR and UPLOAD_DIR move the database and photos, e.g. to try changes on a copy.
 const { app, close } = createApp({
-  dbPath: join(root, "data", "receipts.db"),
-  uploadDir: join(root, "uploads"),
+  dbPath: join(resolve(process.env.DATA_DIR ?? join(root, "data")), "receipts.db"),
+  uploadDir: resolve(process.env.UPLOAD_DIR ?? join(root, "uploads")),
 });
 
 if (production) {
