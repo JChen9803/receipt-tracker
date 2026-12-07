@@ -118,6 +118,12 @@ input, select, button, textarea { font: inherit; color: inherit; }
 .month-switch .icon-btn:hover { background: var(--accent-bg); color: var(--accent); }
 
 /* ---------- charts ---------- */
+/* Card-title extras: a faint note after a title, and the chart's ‹ Jul – Dec › scroller. */
+.head-note { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--text-3); }
+.chart-nav { display: flex; align-items: center; gap: 2px; margin: -6px -6px -6px 0; }
+.chart-nav .icon-btn { width: 26px; height: 26px; }
+.chart-nav .icon-btn:disabled { opacity: 0.3; cursor: default; }
+.chart-nav .faint { min-width: 64px; text-align: center; }
 /* overflow: clip hides the month that slides out past the edge (and the one sliding in) without cutting off the amounts. */
 .monthly-chart { overflow-x: clip; }
 .bars { position: relative; display: flex; align-items: flex-end; gap: 8px; height: 140px; } /* relative: for the average line */

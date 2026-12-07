@@ -2,6 +2,7 @@ import {
   type Icon, IconAlertCircle, IconArrowDownRight, IconArrowUpRight, IconChevronLeft, IconChevronRight, IconCircleCheck, IconReceipt, IconScale,
   IconSearch, IconWallet,
 } from "@tabler/icons-react";
+import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { Receipt, SummaryRow } from "../../../shared/types.ts";
 import { api } from "../api.ts";
@@ -21,9 +22,19 @@ interface MonthTotals { spent: number; count: number; average: number }
 interface DashboardData {
   current: MonthTotals;
   previous: MonthTotals;
-  trend: MonthBar[];
   categories: SummaryRow[];
+  /** The selected month's newest receipts. */
   recent: Receipt[];
+}
+
+/**
+ * The last month of the chart's six, moved just enough to show `month`: unchanged if it's already in view,
+ * otherwise slid so it's at the nearer edge. Never past `latest` (this month).
+ */
+function fitWindow(end: string, month: string, latest: string): string {
+  if (month > end) end = month;
+  else if (month < addMonths(end, -5)) end = addMonths(month, 5);
+  return end > latest ? latest : end;
 }
 
 /** Spending for one month, from the month summary (receipts with a date and total). */
@@ -43,20 +54,25 @@ export default function Dashboard() {
   const prevMonth = addMonths(month, -1);
 
   const { data, error } = useAsync<DashboardData>(async () => {
-    const trendStart = monthRange(addMonths(month, -5)).start;
     const [byMonth, categories, recent] = await Promise.all([
-      api.summary("month", { start: trendStart, end: monthRange(month).end }, bills),
+      api.summary("month", { start: monthRange(prevMonth).start, end: monthRange(month).end }, bills),
       api.summary("category", monthRange(month), bills),
-      api.listReceipts({ limit: 5 }),
+      api.listReceipts({ ...monthRange(month), limit: 5 }),
     ]);
-    return {
-      current: totalsFor(byMonth, month),
-      previous: totalsFor(byMonth, prevMonth),
-      trend: monthlySeries(addMonths(month, -5), 6, byMonth),
-      categories,
-      recent,
-    };
+    return { current: totalsFor(byMonth, month), previous: totalsFor(byMonth, prevMonth), categories, recent };
   }, [month, version, bills]);
+
+  // The chart's six months. Clicking a bar or its arrows doesn't move the selection out of view; only when the
+  // selected month changes (month switch, a link) does the window follow, and then only as far as it needs to.
+  const [chart, setChart] = useState(() => ({ end: fitWindow(thisMonth, month, thisMonth), month }));
+  const chartEnd = chart.month === month ? chart.end : fitWindow(chart.end, month, thisMonth);
+  if (chart.month !== month) setChart({ end: chartEnd, month });
+  const chartStart = addMonths(chartEnd, -5);
+  const scrollChart = (by: number) => setChart({ end: addMonths(chartEnd, by), month });
+  const { data: trend } = useAsync<MonthBar[]>(async () => {
+    const rows = await api.summary("month", { start: monthRange(chartStart).start, end: monthRange(chartEnd).end }, bills);
+    return monthlySeries(chartStart, 6, rows);
+  }, [chartEnd, version, bills]);
 
   const setMonth = (m: string) => setParams(m === thisMonth ? {} : { month: m });
   const spent = data?.current.spent ?? 0;
@@ -134,8 +150,20 @@ export default function Dashboard() {
 
           <div className="grid-2">
             <section className="card fill-card">
-              <div className="card-head"><h2>Monthly spending</h2><span className="faint">Last 6 months</span></div>
-              {data && <MonthlyBars rows={data.trend} highlight={month} onSelect={setMonth} />}
+              <div className="card-head">
+                <h2>Monthly spending</h2>
+                <div className="chart-nav">
+                  <button type="button" className="icon-btn plain" aria-label="Show earlier months" onClick={() => scrollChart(-1)}>
+                    <IconChevronLeft size={15} />
+                  </button>
+                  <span className="faint">{monthName(chartStart, "short")} – {monthName(chartEnd, "short")}</span>
+                  <button type="button" className="icon-btn plain" aria-label="Show later months" disabled={chartEnd >= thisMonth}
+                          onClick={() => scrollChart(1)}>
+                    <IconChevronRight size={15} />
+                  </button>
+                </div>
+              </div>
+              {trend && <MonthlyBars rows={trend} highlight={month} onSelect={setMonth} />}
             </section>
             <section className="card">
               <div className="card-head"><h2>By category</h2><span className="faint">{monthName(month, "short")}</span></div>
@@ -144,10 +172,13 @@ export default function Dashboard() {
           </div>
 
           <section className="card">
-            <div className="card-head"><h2>Recent receipts</h2><Link to="/receipts">View all</Link></div>
+            <div className="card-head">
+              <h2>Recent receipts <span className="head-note">{monthName(month)}</span></h2>
+              <Link to="/receipts">View all</Link>
+            </div>
             {data && (data.recent.length
               ? <ReceiptRows receipts={data.recent} />
-              : <p className="empty">Add your first receipt: drop a photo anywhere on this page, or use Add receipt.</p>)}
+              : <p className="empty">{noReceipts(month, thisMonth, "drop a photo anywhere on this page, or use Add receipt")}</p>)}
           </section>
         </div>
       </div>
@@ -182,15 +213,23 @@ export default function Dashboard() {
           </section>
 
           <section>
-            <div className="card-head"><h2>Recent</h2><Link to="/receipts">View all</Link></div>
+            <div className="card-head">
+              <h2>Recent <span className="head-note">{monthName(month, "short")}</span></h2>
+              <Link to="/receipts">View all</Link>
+            </div>
             {data && (data.recent.length
               ? <ReceiptRows receipts={data.recent.slice(0, 4)} />
-              : <p className="empty">No receipts yet. Scan one to get started.</p>)}
+              : <p className="empty">{noReceipts(month, thisMonth, "scan one to get started")}</p>)}
           </section>
         </div>
       </div>
     </>
   );
+}
+
+/** Empty "Recent receipts": this month invites you to add one; past months just say so. */
+function noReceipts(month: string, thisMonth: string, hint: string): string {
+  return month === thisMonth ? `No receipts this month yet. To add one, ${hint}.` : `No receipts in ${monthName(month)}.`;
 }
 
 function Delta({ change, versus, upIsBad = false }: { change: number | null; versus: string; upIsBad?: boolean }) {
