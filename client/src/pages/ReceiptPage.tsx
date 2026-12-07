@@ -110,7 +110,7 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
           <IconChevronLeft size={18} />
         </button>
         <h1>{confirmed ? "Receipt" : "Review receipt"}</h1>
-        <span className={`status-chip ${r.status}`}>{confirmed ? "Confirmed" : "Needs review"}</span>
+        <span key={r.status} className={`status-chip pop ${r.status}`}>{confirmed ? "Confirmed" : "Needs review"}</span>
         <span className="spacer" />
         <button type="button" className="icon-btn plain" aria-label="Delete receipt" title="Delete receipt" onClick={onDelete}>
           <IconTrash size={17} />

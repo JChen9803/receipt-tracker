@@ -6,6 +6,7 @@
   --warn: #8a5a0b; --warn-bg: #fbf1dc; --warn-line: #e9c98a;
   --danger: #c2412d; --danger-bg: #fbe9e6; --success: #2f7d4f; --success-bg: #e5f3ea;
   --radius: 8px; --radius-lg: 12px; --sidebar: 220px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -42,6 +43,8 @@ input, select, button, textarea { font: inherit; color: inherit; }
        border-radius: var(--radius); border: 1px solid var(--line-strong); background: var(--surface);
        font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
 .btn:hover { background: var(--fill); text-decoration: none; }
+.btn, .icon-btn, button.chip, .ask-fab { transition: transform 0.12s, background-color 0.15s, opacity 0.15s; }
+.btn:active:not(:disabled), .icon-btn:active:not(:disabled), button.chip:active, .ask-fab:active { transform: scale(0.96); }
 .btn.primary { background: var(--primary); color: var(--on-primary); border-color: transparent; }
 .btn.primary:hover { opacity: 0.88; }
 .btn.large { height: 46px; font-size: 15px; border-radius: var(--radius-lg); width: 100%; }
@@ -90,7 +93,8 @@ input, select, button, textarea { font: inherit; color: inherit; }
 .stack { display: grid; gap: 16px; }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 12px 14px; color: var(--text); }
-.stat:hover { text-decoration: none; }
+.stat { transition: transform 0.2s var(--ease-out), border-color 0.2s, box-shadow 0.2s; }
+.stat:hover { text-decoration: none; transform: translateY(-2px); border-color: var(--line-strong); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06); }
 .stat-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .stat .label { font-size: 12px; color: var(--text-2); }
 /* Small tinted icon in a stat card's corner. */
@@ -106,7 +110,10 @@ input, select, button, textarea { font: inherit; color: inherit; }
 /* ---------- month switcher ---------- */
 .month-switch { display: inline-flex; align-items: center; gap: 2px; margin-top: 4px; border-radius: 99px;
                 background: var(--accent-bg); color: var(--accent); font-size: 13px; font-weight: 500; }
-.month-switch span { min-width: 104px; text-align: center; }
+.month-label { display: block; min-width: 104px; text-align: center; overflow: hidden; }
+.month-label > span { display: block; }
+.month-label .slide-next { animation: slide-from-right 0.32s var(--ease-out); }
+.month-label .slide-prev { animation: slide-from-left 0.32s var(--ease-out); }
 .month-switch .icon-btn { width: 28px; height: 28px; border-radius: 99px; color: var(--accent); }
 .month-switch .icon-btn:hover { background: var(--accent-bg); color: var(--accent); }
 
@@ -117,18 +124,20 @@ input, select, button, textarea { font: inherit; color: inherit; }
 .fill-card .monthly-chart { flex: 1; display: flex; flex-direction: column; }
 .fill-card .bars { flex: 1; height: auto; min-height: 140px; }
 .bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
-.bar { width: 100%; max-width: 56px; border-radius: 6px; background: var(--accent-bg); min-height: 3px; }
+.bar { width: 100%; max-width: 56px; border-radius: 6px; background: var(--accent-bg); min-height: 3px; transform-origin: bottom;
+       transition: height 0.55s var(--ease-out), background-color 0.3s; animation: grow-up 0.6s var(--ease-out) backwards; }
 .bar.current { background: var(--accent); }
 .bar-value { font-size: 11px; color: var(--text-2); white-space: nowrap; }
 .bar-value.current { color: var(--text); font-weight: 600; }
 .bar-labels { display: flex; gap: 8px; margin-top: 6px; }
-.bar-labels span { flex: 1; text-align: center; font-size: 11px; color: var(--text-3); min-width: 0; }
+.bar-labels span { flex: 1; text-align: center; font-size: 11px; color: var(--text-3); min-width: 0; transition: color 0.3s; }
 .bar-labels span.current { color: var(--text); font-weight: 500; }
 .hbars { display: grid; gap: 10px; }
 .hbar-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 4px; }
 .hbar-top span:first-child { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .hbar-track { height: 6px; border-radius: 99px; background: var(--fill); overflow: hidden; }
-.hbar-fill { height: 100%; border-radius: 99px; }
+.hbar-fill { height: 100%; border-radius: 99px; transform-origin: left;
+             transition: width 0.6s var(--ease-out); animation: grow-right 0.6s var(--ease-out) backwards; }
 .empty { color: var(--text-3); font-size: 13px; padding: 20px 0; text-align: center; }
 
 /* ---------- receipt rows ---------- */
@@ -163,7 +172,7 @@ button.chip.active { background: var(--primary); color: var(--on-primary); }
 .banner:hover { text-decoration: none; }
 .banner .end { margin-left: auto; }
 .flash { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 14px;
-         border-radius: var(--radius); margin-bottom: 16px; }
+         border-radius: var(--radius); margin-bottom: 16px; animation: drop-in 0.3s var(--ease-out); }
 .flash.ok { background: var(--success-bg); color: var(--success); }
 .flash.error { background: var(--danger-bg); color: var(--danger); }
 .flash button { background: transparent; border: 0; color: inherit; cursor: pointer; padding: 0 2px; font-size: 16px; line-height: 1; }
@@ -171,10 +180,11 @@ button.chip.active { background: var(--primary); color: var(--on-primary); }
 /* ---------- upload overlay + progress ---------- */
 .drop-overlay { position: fixed; inset: 12px; z-index: 50; border: 2px dashed var(--accent); border-radius: 16px;
                 background: color-mix(in srgb, var(--bg) 88%, transparent); display: flex; align-items: center;
-                justify-content: center; flex-direction: column; gap: 8px; font-size: 16px; font-weight: 600; pointer-events: none; }
+                justify-content: center; flex-direction: column; gap: 8px; font-size: 16px; font-weight: 600; pointer-events: none;
+                animation: fade-in 0.15s ease-out; }
 .progress-toast { position: fixed; z-index: 40; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex;
                   align-items: center; gap: 10px; padding: 10px 16px; border-radius: 99px; background: var(--primary);
-                  color: var(--on-primary); font-weight: 500; }
+                  color: var(--on-primary); font-weight: 500; animation: toast-in 0.35s var(--ease-pop); }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent;
            animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -241,9 +251,15 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .sparkle .s1 { fill: #378add; }
 .sparkle .s2 { fill: #5dcaa5; }
 .sparkle .s3 { fill: #ef9f27; }
+.ask-fab:hover .sparkle { animation: wiggle 0.6s var(--ease-out); }
+.ask-fab:hover .sparkle path { animation: twinkle 0.6s ease-in-out; }
+.ask-fab:hover .sparkle .s2 { animation-delay: 0.1s; }
+.ask-fab:hover .sparkle .s3 { animation-delay: 0.2s; }
 .ask-panel { position: fixed; z-index: 46; right: 24px; bottom: 24px; width: min(440px, calc(100vw - 48px));
   height: min(680px, calc(100vh - 48px)); display: flex; flex-direction: column; overflow: hidden;
-  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.24); }
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.24);
+  transform-origin: bottom right; animation: panel-in 0.26s var(--ease-out); }
+.ask-turn { animation: rise 0.3s var(--ease-out) backwards; }
 .ask-panel-head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
 .ask-panel-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px; }
 .ask-empty { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 24px 4px 8px; }
@@ -319,7 +335,8 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
   .ask-fab.hide-on-phone { display: none; }
   .ask-fab { width: 52px; height: 52px; padding: 0; }
   .ask-fab-label { display: none; }
-  .ask-panel { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .ask-panel { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; padding-bottom: env(safe-area-inset-bottom);
+               animation-name: sheet-in; }
   .ask-form input { font-size: 16px; } /* 16px stops iOS zooming in on focus */
   .headline { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
 }
@@ -394,3 +411,37 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .demo-banner > svg { flex: none; color: var(--accent); }
 .demo-banner > span { flex: 1; }
 .demo-banner .btn { height: 30px; background: var(--surface); }
+
+/* ---------- motion ---------- */
+/* Each page's sections rise in one after another; receipt rows do the same. "backwards" leaves no transform behind afterwards. */
+.page-enter { animation: fade-in 0.25s ease-out; }
+.page-enter .stack > *, .page-enter .stats > * { animation: rise 0.4s var(--ease-out) backwards; }
+.page-enter .stack > :nth-child(2), .page-enter .stats > :nth-child(2) { animation-delay: 50ms; }
+.page-enter .stack > :nth-child(3), .page-enter .stats > :nth-child(3) { animation-delay: 100ms; }
+.page-enter .stack > :nth-child(4), .page-enter .stats > :nth-child(4) { animation-delay: 150ms; }
+.page-enter .stack > :nth-child(n + 5) { animation-delay: 200ms; }
+.rows .row { animation: rise 0.35s var(--ease-out) backwards; }
+.rows .row:nth-child(2) { animation-delay: 30ms; } .rows .row:nth-child(3) { animation-delay: 60ms; }
+.rows .row:nth-child(4) { animation-delay: 90ms; } .rows .row:nth-child(5) { animation-delay: 120ms; }
+.rows .row:nth-child(n + 6) { animation-delay: 150ms; }
+/* A count or status that just changed pops once (the element is re-keyed so the animation replays). */
+.pop { animation: pop 0.4s var(--ease-pop); }
+.stat .value.pop { display: inline-block; transform-origin: left center; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 16px); } }
+@keyframes panel-in { from { opacity: 0; transform: scale(0.94) translateY(8px); } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes slide-from-right { from { opacity: 0; transform: translateX(40%); } }
+@keyframes slide-from-left { from { opacity: 0; transform: translateX(-40%); } }
+@keyframes grow-up { from { transform: scaleY(0); } }
+@keyframes grow-right { from { transform: scaleX(0); } }
+@keyframes pop { 0% { transform: scale(0.6); opacity: 0.4; } 100% { transform: scale(1); } }
+@keyframes wiggle { 30% { transform: rotate(-12deg) scale(1.1); } 60% { transform: rotate(8deg) scale(1.05); } }
+@keyframes twinkle { 50% { opacity: 0.35; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
