@@ -156,7 +156,15 @@ button.bar-col { border: 0; padding: 0; background: none; color: inherit; font: 
 /* Dashed line at the average month; the key under the chart gives its amount. */
 .avg-line { position: absolute; left: 0; right: 0; z-index: 1; border-top: 1.5px dashed var(--text-3); pointer-events: none;
             transition: bottom 0.55s var(--ease-out); animation: fade-in 0.6s 0.3s backwards; }
-.chart-key { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 8px; font-size: 11px; color: var(--text-2); }
+.chart-key { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; margin-top: 10px;
+             font-size: 11px; color: var(--text-2); }
+.chart-key .avg { display: flex; align-items: center; gap: 6px; margin-left: auto; white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; }
+.legend li { display: flex; align-items: center; gap: 5px; }
+/* A few months: wider bars, grouped in the middle instead of spread across the card. */
+.bars.few, .bar-labels.few { justify-content: center; gap: 20px; }
+.bars.few .bar-col, .bar-labels.few span { flex: 0 1 110px; }
+.bars.few .bar { max-width: 84px; }
 .avg-key { width: 16px; border-top: 1.5px dashed var(--text-3); }
 .bar-value { font-size: 11px; color: var(--text-2); white-space: nowrap; }
 .bar-value.current { color: var(--text); font-weight: 600; }
