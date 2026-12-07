@@ -8,9 +8,9 @@ import { addMonths, currentMonth, money, monthRange, monthlySeries } from "../fo
 import { useAsync } from "../useAsync.ts";
 
 const RANGES = [
-  { key: "3", label: "3 months", months: 3 },
-  { key: "6", label: "6 months", months: 6 },
-  { key: "12", label: "12 months", months: 12 },
+  { key: "3", label: "3 Months", months: 3 },
+  { key: "6", label: "6 Months", months: 6 },
+  { key: "12", label: "12 Months", months: 12 },
 ] as const;
 
 interface InsightsData {
@@ -45,7 +45,7 @@ export default function InsightsPage() {
         <h1>Insights</h1>
         <span className="spacer" />
         <BillsToggle />
-        <div className="chips" role="group" aria-label="Time range">
+        <div className="chips" role="group" aria-label="Time Range">
           {RANGES.map((r) => (
             <button key={r.key} type="button" className={`chip${r.key === range.key ? " active" : ""}`} aria-pressed={r.key === range.key}
                     onClick={() => setParams(r.key === "12" ? {} : { range: r.key })}>{r.label}</button>
@@ -58,23 +58,23 @@ export default function InsightsPage() {
       <div className="stack">
         <section className="stats" aria-label="Summary">
           <div className="stat"><div className="label">Total</div><div className="value num">{money(total)}</div><div className="delta">last {range.label}</div></div>
-          <div className="stat"><div className="label">Per month</div><div className="value num">{money(activeMonths ? total / activeMonths : 0)}</div><div className="delta">average of months with receipts</div></div>
-          <div className="stat"><div className="label">Top category</div><div className="value" style={{ fontSize: 18 }}>{data?.categories[0]?.label ?? "–"}</div><div className="delta">{data?.categories[0] ? money(data.categories[0].total) : "no data"}</div></div>
-          <div className="stat"><div className="label">Top merchant</div><div className="value row-title" style={{ fontSize: 18 }}>{data?.merchants[0]?.label ?? "–"}</div><div className="delta">{data?.merchants[0] ? `${data.merchants[0].count} receipts` : "no data"}</div></div>
+          <div className="stat"><div className="label">Per Month</div><div className="value num">{money(activeMonths ? total / activeMonths : 0)}</div><div className="delta">average of months with receipts</div></div>
+          <div className="stat"><div className="label">Top Category</div><div className="value" style={{ fontSize: 18 }}>{data?.categories[0]?.label ?? "–"}</div><div className="delta">{data?.categories[0] ? money(data.categories[0].total) : "no data"}</div></div>
+          <div className="stat"><div className="label">Top Merchant</div><div className="value row-title" style={{ fontSize: 18 }}>{data?.merchants[0]?.label ?? "–"}</div><div className="delta">{data?.merchants[0] ? `${data.merchants[0].count} receipts` : "no data"}</div></div>
         </section>
 
         <section className="card">
-          <div className="card-head"><h2>Spending by month</h2></div>
+          <div className="card-head"><h2>Spending by Month</h2></div>
           {data && <MonthlyBars rows={data.trend} highlight={end} onSelect={(m) => navigate(m === end ? "/" : `/?month=${m}`)} />}
         </section>
 
         <div className="grid-2">
           <section className="card">
-            <div className="card-head"><h2>By category</h2></div>
+            <div className="card-head"><h2>By Category</h2></div>
             {data && <RankedBars rows={data.categories} />}
           </section>
           <section className="card">
-            <div className="card-head"><h2>Top merchants</h2></div>
+            <div className="card-head"><h2>Top Merchants</h2></div>
             {data && <RankedBars rows={data.merchants} limit={8} colored={false} />}
           </section>
         </div>

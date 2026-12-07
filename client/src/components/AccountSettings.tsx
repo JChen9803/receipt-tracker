@@ -38,8 +38,8 @@ export function AccountCard() {
   return (
     <section className="card">
       <div className="card-head">
-        <h2>Your account</h2>
-        {!demoOnly && <button type="button" className="btn" onClick={() => void signOut()}><IconLogout size={15} aria-hidden="true" />Sign out</button>}
+        <h2>Your Account</h2>
+        {!demoOnly && <button type="button" className="btn" onClick={() => void signOut()}><IconLogout size={15} aria-hidden="true" />Sign Out</button>}
       </div>
       <dl className="kv">
         <dt>Username</dt><dd>{user.username}</dd>
@@ -48,13 +48,13 @@ export function AccountCard() {
       {!user.demo && <form onSubmit={changePassword} style={{ marginTop: 18 }}>
         <div className="form-grid">
           <label className="field">
-            <span className="field-label">Current password</span>
+            <span className="field-label">Current Password</span>
             <span className="input-wrap">
               <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
             </span>
           </label>
           <label className="field">
-            <span className="field-label">New password</span>
+            <span className="field-label">New Password</span>
             <span className="input-wrap">
               <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password"
                 placeholder={`${MIN_PASSWORD_LENGTH}+ characters`} />
@@ -62,7 +62,7 @@ export function AccountCard() {
           </label>
         </div>
         <div className="form-row-actions">
-          <button type="submit" className="btn" disabled={busy || !current || !next}>Change password</button>
+          <button type="submit" className="btn" disabled={busy || !current || !next}>Change Password</button>
         </div>
       </form>}
     </section>
@@ -134,7 +134,7 @@ export function UsersCard() {
         </div>
         <div className="form-row-actions">
           <button type="submit" className="btn primary" disabled={busy || !username.trim() || !password}>
-            <IconUserPlus size={15} aria-hidden="true" />Add person
+            <IconUserPlus size={15} aria-hidden="true" />Add Person
           </button>
           <span className="faint">Each person only sees their own receipts.</span>
         </div>

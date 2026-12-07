@@ -10,10 +10,10 @@ export function AddReceiptButtons({ large = false }: { large?: boolean }) {
     return (
       <div className="stack" style={{ gap: 8 }}>
         <button type="button" className="btn primary large" disabled={!!uploading} onClick={() => pick("camera")}>
-          <IconCamera size={18} aria-hidden="true" />Scan a receipt
+          <IconCamera size={18} aria-hidden="true" />Scan a Receipt
         </button>
         <button type="button" className="btn large" disabled={!!uploading} onClick={() => pick("files")}>
-          Choose from photos
+          Choose from Photos
         </button>
         <PasteBox />
       </div>
@@ -21,12 +21,12 @@ export function AddReceiptButtons({ large = false }: { large?: boolean }) {
   }
   return (
     <>
-      <button type="button" className="btn camera-only" disabled={!!uploading} onClick={() => pick("camera")} aria-label="Take photo">
+      <button type="button" className="btn camera-only" disabled={!!uploading} onClick={() => pick("camera")} aria-label="Take Photo">
         <IconCamera size={16} aria-hidden="true" />
       </button>
       <button type="button" className="btn primary" disabled={!!uploading} onClick={() => pick("files")}
               title="You can also drop a photo anywhere, or paste one with Ctrl+V">
-        <IconPlus size={16} aria-hidden="true" />Add receipt
+        <IconPlus size={16} aria-hidden="true" />Add Receipt
       </button>
     </>
   );

@@ -63,7 +63,7 @@ export default function LoginPage({ setup, demo, onSignedIn }: { setup: boolean;
       <main className="auth-main">
         <form className="auth-card" onSubmit={submit} noValidate>
           <div className="wordmark auth-card-mark"><WordmarkText /></div>
-          <h1>{setup ? "Create your admin account" : "Welcome back"}</h1>
+          <h1>{setup ? "Create Your Admin Account" : "Welcome Back"}</h1>
           <p className="muted">
             {setup
               ? "This first account is the admin. It can add other people, and it keeps the receipts already in the app."
@@ -87,7 +87,7 @@ export default function LoginPage({ setup, demo, onSignedIn }: { setup: boolean;
               <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)}
                 autoComplete={setup ? "new-password" : "current-password"} required />
               <button type="button" className="icon-btn plain auth-peek" onClick={() => setShowPassword((s) => !s)}
-                aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}>
+                aria-label={showPassword ? "Hide Password" : "Show Password"} aria-pressed={showPassword}>
                 {showPassword ? <IconEyeOff size={17} aria-hidden="true" /> : <IconEye size={17} aria-hidden="true" />}
               </button>
             </span>
@@ -95,7 +95,7 @@ export default function LoginPage({ setup, demo, onSignedIn }: { setup: boolean;
 
           {setup && (
             <label className="field">
-              <span className="field-label">Confirm password</span>
+              <span className="field-label">Confirm Password</span>
               <span className="input-wrap">
                 <input type={showPassword ? "text" : "password"} value={confirm} onChange={(e) => setConfirm(e.target.value)}
                   autoComplete="new-password" required />
@@ -107,14 +107,14 @@ export default function LoginPage({ setup, demo, onSignedIn }: { setup: boolean;
 
           <button type="submit" className="btn primary large" disabled={busy !== null || !username.trim() || !password}>
             {busy === "form" ? <span className="spinner" aria-hidden="true" /> : null}
-            {setup ? "Create account" : "Sign in"}
+            {setup ? "Create Account" : "Sign In"}
           </button>
           {demo && (
             <>
               <div className="auth-or" aria-hidden="true"><span>or</span></div>
               <button type="button" className="btn large auth-demo" onClick={() => void tryDemo()} disabled={busy !== null}>
                 {busy === "demo" ? <span className="spinner" aria-hidden="true" /> : <IconSparkles size={17} aria-hidden="true" />}
-                Try the demo
+                Try the Demo
               </button>
               <p className="faint auth-foot">Look around with six months of receipts, mostly made up. Nothing can be changed.</p>
             </>
