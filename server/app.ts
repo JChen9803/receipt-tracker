@@ -71,7 +71,7 @@ export function createApp(config: AppConfig) {
   app.get("/api/status", async (_req, res) => {
     if (demoOnly) {
       const demo: ParserStatus = { parser: "demo", state: "ready", label: "Demo",
-        detail: "This is a demo with made-up receipts, so reading new receipts and Ask are turned off." };
+        detail: "This is a demo with mostly made-up receipts, so reading new receipts and Ask are turned off." };
       return void res.json(demo);
     }
     const status: ParserStatus = (await parser.status?.().catch(() => undefined)) ??

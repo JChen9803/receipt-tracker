@@ -116,7 +116,7 @@ export default function LoginPage({ setup, demo, onSignedIn }: { setup: boolean;
                 {busy === "demo" ? <span className="spinner" aria-hidden="true" /> : <IconSparkles size={17} aria-hidden="true" />}
                 Try the demo
               </button>
-              <p className="faint auth-foot">Look around with six months of made-up receipts. Nothing can be changed.</p>
+              <p className="faint auth-foot">Look around with six months of receipts, mostly made up. Nothing can be changed.</p>
             </>
           )}
           {!setup && !demo && <p className="faint auth-foot">No account yet? Ask the admin to add you.</p>}
