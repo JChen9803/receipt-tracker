@@ -211,6 +211,22 @@ describe("search, filters, flags and status", () => {
     await server.close();
   });
 
+  it("gives each merchant its most common category", async () => {
+    const server = appWith([
+      { merchant: "Target", date: "2026-11-02", total: 30, category: "Shopping" },
+      { merchant: "Target", date: "2026-11-05", total: 12, category: "Shopping" },
+      { merchant: "Target", date: "2026-11-09", total: 50, category: "Groceries" },
+      { merchant: "Shell", date: "2026-11-10", total: 40, category: "Transport" },
+    ]);
+    for (const b of ["a", "b", "c", "d"]) await send(server.app, b);
+    const { body } = await request(server.app).get("/api/summary?group=merchant").expect(200);
+    expect(body).toEqual([
+      { label: "Target", total: 92, count: 3, category: "Shopping" },
+      { label: "Shell", total: 40, count: 1, category: "Transport" },
+    ]);
+    await server.close();
+  });
+
   it("counts receipts by status", async () => {
     const server = appWith([{ merchant: "A", total: 1 }, { merchant: "B", total: 2 }]);
     expect((await request(server.app).get("/api/receipts/count").expect(200)).body)

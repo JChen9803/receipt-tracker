@@ -418,6 +418,10 @@ export class UserReceipts {
     if (group === "item") return this.frequentItems(filters);
     const rows = this.spendBy(group, filters, group === "month" ? "oldest" : "highest")
       .map(({ label, total, count }) => ({ label, total, count }));
+    if (group === "merchant") {
+      const categories = this.merchantCategories(filters);
+      return rows.map((r) => ({ ...r, category: categories.get(r.label) ?? "Other" }));
+    }
     if (group !== "month") return rows;
     const parts = this.monthParts(filters);
     return rows.map((r) => ({ ...r, parts: parts.get(r.label) ?? [] }));
@@ -435,6 +439,19 @@ export class UserReceipts {
                  GROUP BY lower(${name}) ORDER BY count DESC, total DESC, label LIMIT ?`;
     return (this.db.prepare(sql).all(...args, limit) as Row[])
       .map((r) => ({ label: String(r.label), total: Number(r.total), count: Number(r.count) }));
+  }
+
+  /** The category most of each merchant's receipts are in (by count, then by spend), for the merchant icons. */
+  private merchantCategories(filters: ReceiptFilters): Map<string, Category> {
+    const { where, args } = this.filterSql(filters);
+    const sql = `SELECT merchant, category FROM receipts WHERE total IS NOT NULL AND ${where}
+                 GROUP BY merchant, category ORDER BY COUNT(*) ASC, SUM(total) ASC`;
+    // Ascending, so the most common category for a merchant is set last and wins.
+    const categories = new Map<string, Category>();
+    for (const r of this.db.prepare(sql).all(...args) as Row[]) {
+      categories.set(r.merchant === null ? "Unknown" : String(r.merchant), r.category as Category);
+    }
+    return categories;
   }
 
   /** Each month's spending per category (largest first), for the split monthly bars. */

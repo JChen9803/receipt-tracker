@@ -1,10 +1,11 @@
-import { useNavigate, useSearchParams } from "react-router";
+import { useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import type { Receipt, SummaryRow } from "../../../shared/types.ts";
 import { api } from "../api.ts";
 import { useApp } from "../appState.tsx";
 import { BillsToggle, useIncludeBills } from "../bills.tsx";
-import { CategoryTile } from "../categories.tsx";
-import { type MonthBar, MonthlyBars, RankedBars } from "../components/Charts.tsx";
+import { CategoryTile, categoryColor } from "../categories.tsx";
+import { type MonthBar, MonthlyBars, RankedBars, useReorder } from "../components/Charts.tsx";
 import { ReceiptRows } from "../components/ReceiptRows.tsx";
 import { addMonths, currentMonth, money, monthRange, monthlySeries } from "../format.ts";
 import { useAsync } from "../useAsync.ts";
@@ -21,6 +22,8 @@ interface InsightsData {
   merchants: SummaryRow[];
   /** Spending per category in the same number of months just before the range. */
   previous: SummaryRow[];
+  /** Spending per merchant in those earlier months. */
+  previousMerchants: SummaryRow[];
   biggest: Receipt[];
   items: SummaryRow[];
 }
@@ -37,14 +40,14 @@ export default function InsightsPage() {
   const before = { start: monthRange(addMonths(startMonth, -range.months)).start, end: monthRange(addMonths(startMonth, -1)).end };
 
   const { data, error } = useAsync<InsightsData>(async () => {
-    const [byMonth, categories, merchants, previous, biggest, items] = await Promise.all([
+    const [byMonth, categories, merchants, previous, previousMerchants, biggest, items] = await Promise.all([
       api.summary("month", span, bills), api.summary("category", span, bills), api.summary("merchant", span, bills),
-      api.summary("category", before, bills),
+      api.summary("category", before, bills), api.summary("merchant", before, bills),
       // Rent and utilities come every month, so they're never "one-time", whatever the bills toggle says.
       api.listReceipts({ ...span, sort: "highest", limit: 5 }, false),
       api.summary("item", span, bills),
     ]);
-    return { trend: monthlySeries(startMonth, range.months, byMonth), categories, merchants, previous, biggest, items };
+    return { trend: monthlySeries(startMonth, range.months, byMonth), categories, merchants, previous, previousMerchants, biggest, items };
   }, [range.key, version, bills]);
 
   const total = data?.trend.reduce((s, m) => s + m.total, 0) ?? 0;
@@ -71,7 +74,7 @@ export default function InsightsPage() {
           <div className="stat"><div className="label">Total</div><div className="value num">{money(total)}</div><div className="delta">last {range.months} months</div></div>
           <div className="stat"><div className="label">Per Month</div><div className="value num">{money(activeMonths ? total / activeMonths : 0)}</div><div className="delta">average of months with receipts</div></div>
           <div className="stat"><div className="label">Top Category</div><div className="value" style={{ fontSize: 18 }}>{data?.categories[0]?.label ?? "–"}</div><div className="delta">{data?.categories[0] ? money(data.categories[0].total) : "no data"}</div></div>
-          <div className="stat"><div className="label">Top Merchant</div><div className="value row-title" style={{ fontSize: 18 }}>{data?.merchants[0]?.label ?? "–"}</div><div className="delta">{data?.merchants[0] ? `${data.merchants[0].count} receipts` : "no data"}</div></div>
+          <div className="stat"><div className="label">Top Merchant</div><div className="value row-title" style={{ fontSize: 18 }}>{data?.merchants[0]?.label ?? "–"}</div><div className="delta">{data?.merchants[0] ? `${data.merchants[0].count} ${data.merchants[0].count === 1 ? "visit" : "visits"}` : "no data"}</div></div>
         </section>
 
         <div className="grid-chart">
@@ -90,10 +93,7 @@ export default function InsightsPage() {
             <div className="card-head"><h2>By Category</h2></div>
             {data && <RankedBars rows={data.categories} />}
           </section>
-          <section className="card">
-            <div className="card-head"><h2>Top Merchants</h2></div>
-            {data && <RankedBars rows={data.merchants} limit={8} colored={false} />}
-          </section>
+          <TopMerchants rows={data?.merchants} previous={data?.previousMerchants} />
         </div>
 
         <div className="grid-2">
@@ -166,5 +166,71 @@ function FrequentItems({ rows }: { rows: SummaryRow[] }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * Merchants ranked by money spent or by visits, each with its category's icon, visits and average per visit, and the
+ * change in spending against the same number of months before. A merchant opens the receipts from it.
+ */
+function TopMerchants({ rows, previous }: { rows?: SummaryRow[]; previous?: SummaryRow[] }) {
+  const [by, setBy] = useState<"spent" | "visits">("spent");
+  const sorted = [...(rows ?? [])]
+    .sort(by === "visits" ? (a, b) => b.count - a.count || b.total - a.total : () => 0)
+    .slice(0, 8);
+  const list = useRef<HTMLDivElement>(null);
+  useReorder(list, sorted.map((r) => r.label).join() + by);
+  const value = (r: SummaryRow) => (by === "visits" ? r.count : r.total);
+  const most = Math.max(...sorted.map(value), 1);
+  const was = new Map((previous ?? []).map((r) => [r.label, r.total]));
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>Top Merchants</h2>
+        <div className="chips" role="group" aria-label="Rank Merchants By">
+          {(["spent", "visits"] as const).map((k) => (
+            <button key={k} type="button" className={`chip${by === k ? " active" : ""}`} aria-pressed={by === k} onClick={() => setBy(k)}>
+              {k === "spent" ? "Spent" : "Visits"}
+            </button>
+          ))}
+        </div>
+      </div>
+      {rows && !rows.length && <p className="empty">Nothing to show yet.</p>}
+      <div ref={list} className="hbars merchants">
+        {sorted.map((r, i) => {
+          const category = r.category ?? "Other";
+          const before = was.get(r.label);
+          const change = before ? (r.total - before) / before : null;
+          const body = (
+            <>
+              <CategoryTile category={category} size={28} />
+              <span className="merchant-main">
+                <span className="row-title">{r.label}</span>
+                <span className="row-sub">{r.count} {r.count === 1 ? "visit" : "visits"} · {money(r.total / r.count)} avg</span>
+                <span className="hbar-track">
+                  <span className="hbar-fill" style={{ width: `${(value(r) / most) * 100}%`, background: categoryColor(category), animationDelay: `${i * 50}ms` }} />
+                </span>
+              </span>
+              <span className="merchant-side">
+                <span className="num">{money(r.total)}</span>
+                {previous && (
+                  before === undefined ? <span className="merchant-change">New</span>
+                    : Math.abs(change!) < 0.005 ? <span className="merchant-change">Same</span>
+                    : <span className="merchant-change num" style={{ color: change! > 0 ? "var(--danger)" : "var(--success)" }}>
+                        {change! > 0 ? "▲" : "▼"} {Math.abs(Math.round(change! * 100))}%
+                      </span>
+                )}
+              </span>
+            </>
+          );
+          return r.label === "Unknown" ? (
+            <div key={r.label} data-rank={r.label} className="merchant-row">{body}</div>
+          ) : (
+            <Link key={r.label} data-rank={r.label} className="merchant-row" to={`/receipts?q=${encodeURIComponent(r.label)}`}
+                  title={`See receipts from ${r.label}`}>{body}</Link>
+          );
+        })}
+      </div>
+    </section>
   );
 }

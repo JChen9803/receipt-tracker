@@ -80,6 +80,8 @@ export interface SummaryRow {
   label: string;
   total: number;
   count: number;
+  /** Merchant rows only: the category most of that merchant's receipts are in. */
+  category?: Category;
   /** Month rows only: that month's spending per category, largest first. */
   parts?: { label: string; total: number }[];
 }

@@ -145,7 +145,7 @@ export function RankedBars({ rows, limit, colored = true }: { rows: SummaryRow[]
  * bar width and glides to the new ones. React moves a re-ranked row in the DOM, which cancels CSS transitions and
  * replays its grow-in, so this drives both the slide and the width itself. New rows grow in with the CSS animation.
  */
-function useReorder(ref: RefObject<HTMLElement | null>, key: string) {
+export function useReorder(ref: RefObject<HTMLElement | null>, key: string) {
   const last = useRef(new Map<string, { top: number; width: number }>());
   useLayoutEffect(() => {
     const root = ref.current;
