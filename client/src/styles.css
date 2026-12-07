@@ -112,6 +112,10 @@ input, select, button, textarea { font: inherit; color: inherit; }
 
 /* ---------- charts ---------- */
 .bars { display: flex; align-items: flex-end; gap: 8px; height: 140px; }
+/* In a card that's taller than it needs (its neighbour in the row is longer), the bars grow to fill it. */
+.fill-card { display: flex; flex-direction: column; }
+.fill-card .monthly-chart { flex: 1; display: flex; flex-direction: column; }
+.fill-card .bars { flex: 1; height: auto; min-height: 140px; }
 .bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
 .bar { width: 100%; max-width: 56px; border-radius: 6px; background: var(--accent-bg); min-height: 3px; }
 .bar.current { background: var(--accent); }

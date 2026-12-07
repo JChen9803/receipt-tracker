@@ -6,7 +6,7 @@ import { money, moneyShort } from "../format.ts";
 export function MonthlyBars({ rows, highlight }: { rows: { label: string; short: string; total: number }[]; highlight?: string }) {
   const max = Math.max(...rows.map((r) => r.total), 1);
   return (
-    <div role="img" aria-label={`Spending by month: ${rows.map((r) => `${r.short} ${money(r.total)}`).join(", ")}`}>
+    <div className="monthly-chart" role="img" aria-label={`Spending by month: ${rows.map((r) => `${r.short} ${money(r.total)}`).join(", ")}`}>
       <div className={`bars${rows.length > 6 ? " many" : ""}`}>
         {rows.map((r) => (
           <div className="bar-col" key={r.label} title={`${r.short}: ${money(r.total)}`}>
