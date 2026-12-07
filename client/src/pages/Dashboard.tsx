@@ -6,8 +6,9 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import type { Receipt, SummaryRow } from "../../../shared/types.ts";
 import { api } from "../api.ts";
 import { useApp } from "../appState.tsx";
+import { BillsToggle, useIncludeBills } from "../bills.tsx";
 import { AddReceiptButtons } from "../components/AddReceipt.tsx";
-import { MonthlyBars, RankedBars } from "../components/Charts.tsx";
+import { type MonthBar, MonthlyBars, RankedBars } from "../components/Charts.tsx";
 import { ReceiptRows } from "../components/ReceiptRows.tsx";
 import {
   addMonths, currentMonth, isMonth, money, monthName, monthRange, monthlySeries, percentChange,
@@ -20,7 +21,7 @@ interface MonthTotals { spent: number; count: number; average: number }
 interface DashboardData {
   current: MonthTotals;
   previous: MonthTotals;
-  trend: { label: string; short: string; total: number }[];
+  trend: MonthBar[];
   categories: SummaryRow[];
   recent: Receipt[];
 }
@@ -36,6 +37,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { version, reviewCount } = useApp();
+  const [bills] = useIncludeBills();
   const thisMonth = currentMonth();
   const month = isMonth(params.get("month")) ? params.get("month")! : thisMonth;
   const prevMonth = addMonths(month, -1);
@@ -43,8 +45,8 @@ export default function Dashboard() {
   const { data, error } = useAsync<DashboardData>(async () => {
     const trendStart = monthRange(addMonths(month, -5)).start;
     const [byMonth, categories, recent] = await Promise.all([
-      api.summary("month", { start: trendStart, end: monthRange(month).end }),
-      api.summary("category", monthRange(month)),
+      api.summary("month", { start: trendStart, end: monthRange(month).end }, bills),
+      api.summary("category", monthRange(month), bills),
       api.listReceipts({ limit: 5 }),
     ]);
     return {
@@ -54,7 +56,7 @@ export default function Dashboard() {
       categories,
       recent,
     };
-  }, [month, version]);
+  }, [month, version, bills]);
 
   const setMonth = (m: string) => setParams(m === thisMonth ? {} : { month: m });
   const spent = data?.current.spent ?? 0;
@@ -95,6 +97,7 @@ export default function Dashboard() {
             {monthSwitch}
           </div>
           <span className="spacer" />
+          <BillsToggle />
           <button type="button" className="icon-btn" aria-label="Search receipts" onClick={() => navigate("/receipts?focus=search")}>
             <IconSearch size={17} />
           </button>
@@ -104,7 +107,7 @@ export default function Dashboard() {
         <div className="stack">
           <section className="stats" aria-label="This month">
             <div className="stat">
-              <StatTop label="Spent" icon={IconWallet} tint="blue" />
+              <StatTop label={bills ? "Spent" : "Spent, without bills"} icon={IconWallet} tint="blue" />
               <div className="value num">{money(shownSpent)}</div>
               <Delta change={spentChange} versus={prevName} upIsBad />
             </div>
@@ -128,7 +131,7 @@ export default function Dashboard() {
           <div className="grid-2">
             <section className="card fill-card">
               <div className="card-head"><h2>Monthly spending</h2><span className="faint">Last 6 months</span></div>
-              {data && <MonthlyBars rows={data.trend} highlight={month} />}
+              {data && <MonthlyBars rows={data.trend} highlight={month} onSelect={setMonth} />}
             </section>
             <section className="card">
               <div className="card-head"><h2>By category</h2><span className="faint">{monthName(month, "short")}</span></div>
@@ -149,7 +152,7 @@ export default function Dashboard() {
       <div className="phone-only">
         <div className="stack">
           <div>
-            {monthSwitch}
+            <div className="phone-month-row">{monthSwitch}<BillsToggle /></div>
             <div className="headline num">{money(shownSpent)}</div>
             <p className="muted">
               {prevSpent > 0

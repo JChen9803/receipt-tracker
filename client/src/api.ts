@@ -51,8 +51,8 @@ export const api = {
   status: () => request<ParserStatus>("/api/status"),
   counts: () => request<ReceiptCounts>("/api/receipts/count"),
   getReceipt: (id: number) => request<Receipt>(`/api/receipts/${id}`),
-  summary: (group: SummaryGroup, range: DateRange = {}) =>
-    request<SummaryRow[]>(`/api/summary${query({ group, ...range })}`),
+  summary: (group: SummaryGroup, range: DateRange = {}, bills = true) =>
+    request<SummaryRow[]>(`/api/summary${query({ group, ...range, bills: bills ? null : "hide" })}`),
   upload: (file: File) => {
     const form = new FormData();
     form.append("receipt", file);

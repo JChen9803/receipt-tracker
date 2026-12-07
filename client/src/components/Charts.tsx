@@ -1,30 +1,61 @@
 import { type RefObject, useLayoutEffect, useRef } from "react";
 import type { SummaryRow } from "../../../shared/types.ts";
 import { CategoryTile, categoryColor } from "../categories.tsx";
-import { money, moneyShort } from "../format.ts";
+import { money, moneyShort, monthName } from "../format.ts";
 import { prefersReducedMotion } from "../motion.ts";
 
+export interface MonthBar {
+  label: string; // "2026-11"
+  short: string; // "Nov"
+  total: number;
+  /** Spending per category that month, largest first; drawn as the bar's colored sections. */
+  parts?: { label: string; total: number }[];
+}
+
 /**
- * Vertical bars, one per month, each with its amount on top. `highlight` is the month drawn in the accent color.
+ * Vertical bars, one per month, each split into its categories with its amount on top, and a dashed line at the
+ * average month (of months with spending), explained in a key below. `highlight` is the month drawn at full strength; with `onSelect`, clicking a month picks it.
  * Bars are keyed by month, so moving to the next or previous month slides the whole row sideways (see useSlide).
  */
-export function MonthlyBars({ rows, highlight }: { rows: { label: string; short: string; total: number }[]; highlight?: string }) {
+export function MonthlyBars({ rows, highlight, onSelect }: { rows: MonthBar[]; highlight?: string; onSelect?: (month: string) => void }) {
   const max = Math.max(...rows.map((r) => r.total), 1);
+  const active = rows.filter((r) => r.total > 0);
+  const average = active.length ? active.reduce((sum, r) => sum + r.total, 0) / active.length : 0;
   const chart = useRef<HTMLDivElement>(null);
   useSlide(chart, rows.map((r) => r.label).join());
   return (
-    <div ref={chart} className="monthly-chart" role="img" aria-label={`Spending by month: ${rows.map((r) => `${r.short} ${money(r.total)}`).join(", ")}`}>
-      <div className={`bars${rows.length > 6 ? " many" : ""}`}>
-        {rows.map((r, i) => (
-          <div className="bar-col" key={r.label} data-slide={`bar-${r.label}`} title={`${r.short}: ${money(r.total)}`}>
-            {r.total > 0 && <span className={`bar-value${r.label === highlight ? " current" : ""}`}>{moneyShort(r.total)}</span>}
-            <div className={`bar${r.label === highlight ? " current" : ""}`} style={{ height: `${(r.total / max) * 88}%`, animationDelay: `${i * 40}ms` }} />
-          </div>
-        ))}
+    <div ref={chart} className="monthly-chart" role="group" aria-label="Spending by month">
+      <div className={`bars${rows.length > 6 ? " many" : ""}${onSelect ? " clickable" : ""}`}>
+        {active.length > 1 && (
+          <div className="avg-line" style={{ bottom: `${(average / max) * 88}%` }} aria-hidden="true" />
+        )}
+        {rows.map((r, i) => {
+          const current = r.label === highlight;
+          const top = (r.parts ?? []).slice(0, 3).map((p) => `${p.label} ${money(p.total)}`).join(", ");
+          const label = `${monthName(r.label)}: ${money(r.total)}${top ? ` (${top})` : ""}`;
+          const inner = (
+            <>
+              {r.total > 0 && <span className={`bar-value${current ? " current" : ""}`}>{moneyShort(r.total)}</span>}
+              <div className={`bar${current ? " current" : ""}${r.parts?.length ? " split" : ""}`}
+                   style={{ height: `${(r.total / max) * 88}%`, animationDelay: `${i * 40}ms` }}>
+                {r.parts?.map((p) => (
+                  <span key={p.label} className="bar-part" style={{ flexGrow: p.total, background: categoryColor(p.label) }} />
+                ))}
+              </div>
+            </>
+          );
+          return onSelect ? (
+            <button type="button" className="bar-col" key={r.label} data-slide={`bar-${r.label}`} title={label}
+                    aria-label={label} aria-pressed={current} onClick={() => onSelect(r.label)}>{inner}</button>
+          ) : (
+            <div className="bar-col" key={r.label} data-slide={`bar-${r.label}`} title={label} role="img" aria-label={label}>{inner}</div>
+          );
+        })}
       </div>
-      <div className="bar-labels">
+      <div className="bar-labels" aria-hidden="true">
         {rows.map((r) => <span key={r.label} data-slide={`label-${r.label}`} className={r.label === highlight ? "current" : ""}>{r.short}</span>)}
       </div>
+      {active.length > 1 && <p className="chart-key"><span className="avg-key" aria-hidden="true" />Average month {money(average)}</p>}
     </div>
   );
 }

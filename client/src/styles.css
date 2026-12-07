@@ -129,6 +129,21 @@ input, select, button, textarea { font: inherit; color: inherit; }
 .bar { width: 100%; max-width: 56px; border-radius: 6px; background: var(--accent-bg); min-height: 3px; transform-origin: bottom;
        transition: height 0.55s var(--ease-out), background-color 0.3s; animation: grow-up 0.6s var(--ease-out) backwards; }
 .bar.current { background: var(--accent); }
+/* Split bars: one colored section per category (largest at the bottom), with hairline gaps between them.
+   Months other than the selected one are dimmed. */
+.bar.split { display: flex; flex-direction: column-reverse; gap: 1.5px; overflow: hidden; background: var(--surface);
+             opacity: 0.5; transition: height 0.55s var(--ease-out), opacity 0.25s, transform 0.2s var(--ease-out); }
+.bar.split.current { opacity: 1; }
+.bar-part { flex-basis: 0; min-height: 0; }
+.bars { position: relative; }
+button.bar-col { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 6px; }
+.bars.clickable .bar-col:hover .bar { opacity: 0.8; transform: translateY(-3px); }
+.bars.clickable .bar-col:hover .bar.current { opacity: 1; }
+/* Dashed line at the average month; the key under the chart gives its amount. */
+.avg-line { position: absolute; left: 0; right: 0; z-index: 1; border-top: 1.5px dashed var(--text-3); pointer-events: none;
+            transition: bottom 0.55s var(--ease-out); animation: fade-in 0.6s 0.3s backwards; }
+.chart-key { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 8px; font-size: 11px; color: var(--text-2); }
+.avg-key { width: 16px; border-top: 1.5px dashed var(--text-3); }
 .bar-value { font-size: 11px; color: var(--text-2); white-space: nowrap; }
 .bar-value.current { color: var(--text); font-weight: 600; }
 .bar-labels { display: flex; gap: 8px; margin-top: 6px; }
@@ -160,6 +175,9 @@ button.chip { cursor: pointer; height: 30px; padding: 0 12px; font-size: 13px; }
 button.chip:hover { background: var(--fill-hover); }
 button.chip.active { background: var(--primary); color: var(--on-primary); }
 .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+button.chip.toggle { gap: 5px; }
+.phone-month-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.phone-month-row .month-switch { margin-top: 0; }
 .month-group + .month-group { margin-top: 20px; }
 .month-group-head { display: flex; justify-content: space-between; padding: 0 0 6px; font-size: 12px; color: var(--text-2); font-weight: 500; }
 
