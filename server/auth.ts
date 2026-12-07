@@ -93,11 +93,18 @@ export function currentUser(res: Response): User {
   return res.locals.user as User;
 }
 
+/** The session's user. A demo-only copy accepts nobody but the demo. */
+function sessionUser(db: ReceiptDb, req: Request, demoOnly: boolean): User | null {
+  const token = readToken(req);
+  const user = token ? db.sessionUser(tokenId(token)) : null;
+  return user && (user.demo || !demoOnly) ? user : null;
+}
+
 /** Lets the request through only with a valid session; anything else gets 401. */
-export function requireUser(db: ReceiptDb): RequestHandler {
+export function requireUser(db: ReceiptDb, demoOnly = false): RequestHandler {
   return (req, res, next) => {
     const token = readToken(req);
-    const user = token ? db.sessionUser(tokenId(token)) : null;
+    const user = sessionUser(db, req, demoOnly);
     if (!user) return void res.status(401).json({ error: "Sign in to continue." });
     res.locals.user = user;
     res.locals.sessionId = tokenId(token!);
@@ -148,32 +155,39 @@ class FailureLimit {
 // ---------- routes ----------
 
 /** /api/auth/* (open) and /api/users (admin). Call before requireUser guards the rest of /api.
- * `demo`: whether the sign-in page offers the demo account. */
-export function authRoutes(app: Express, db: ReceiptDb, { demo, demoImageDir }: { demo: boolean; demoImageDir: string }): void {
+ * `demo`: whether the sign-in page offers the demo account.
+ * `demoOnly`: a public demo copy, where the demo is the only account and none can be made or signed in to. */
+export function authRoutes(app: Express, db: ReceiptDb, { demo, demoOnly }: { demo: boolean; demoOnly: boolean }): void {
   const limit = new FailureLimit();
-  const signedIn = requireUser(db);
+  const signedIn = requireUser(db, demoOnly);
+  demo ||= demoOnly;
+  /** Account routes don't exist on a demo-only copy, so nobody can claim it by running first-time setup. */
+  const accounts: RequestHandler = (_req, res, next) => {
+    if (demoOnly) return void res.status(404).json({ error: "This is a demo, so there are no accounts to sign in to." });
+    next();
+  };
 
   app.get("/api/auth/session", (req, res) => {
-    const token = readToken(req);
     const body: AuthState = {
-      user: token ? db.sessionUser(tokenId(token)) : null,
-      needsSetup: db.userCount() === 0,
+      user: sessionUser(db, req, demoOnly),
+      needsSetup: !demoOnly && db.userCount() === 0,
       demoAvailable: demo,
+      demoOnly,
     };
     res.json(body);
   });
 
   // The demo: made-up receipts, refreshed once a day so they cover the last six months.
-  app.post("/api/auth/demo", async (req, res) => {
+  app.post("/api/auth/demo", (req, res) => {
     if (!demo) return void res.status(404).json({ error: "The demo is turned off." });
     const user = db.demoUser();
-    await refreshDemo(db.forUser(user.id), demoImageDir);
+    refreshDemo(db.forUser(user.id));
     signIn(db, req, res, user);
     res.json(user);
   });
 
   // First run only: creates the admin account, which takes over any receipts from before sign-in existed.
-  app.post("/api/auth/setup", async (req, res) => {
+  app.post("/api/auth/setup", accounts, async (req, res) => {
     const { username, password } = req.body ?? {};
     const error = usernameError(username) ?? passwordError(password);
     if (error) return void res.status(400).json({ error });
@@ -184,7 +198,7 @@ export function authRoutes(app: Express, db: ReceiptDb, { demo, demoImageDir }: 
     res.status(201).json(user);
   });
 
-  app.post("/api/auth/login", async (req, res) => {
+  app.post("/api/auth/login", accounts, async (req, res) => {
     const key = req.ip ?? "unknown";
     if (limit.blocked(key)) {
       return void res.status(429).json({ error: "Too many failed sign-ins. Wait 15 minutes and try again." });
@@ -209,7 +223,7 @@ export function authRoutes(app: Express, db: ReceiptDb, { demo, demoImageDir }: 
   });
 
   // Signs out every other browser too, in case the old password was known to someone.
-  app.post("/api/auth/password", signedIn, blockDemo, async (req, res) => {
+  app.post("/api/auth/password", accounts, signedIn, blockDemo, async (req, res) => {
     const { current, next } = req.body ?? {};
     const user = currentUser(res);
     const login = db.findLogin(user.username);
@@ -223,11 +237,11 @@ export function authRoutes(app: Express, db: ReceiptDb, { demo, demoImageDir }: 
     res.status(204).end();
   });
 
-  app.get("/api/users", signedIn, requireAdmin, (_req, res) => {
+  app.get("/api/users", accounts, signedIn, requireAdmin, (_req, res) => {
     res.json(db.listUsers());
   });
 
-  app.post("/api/users", signedIn, requireAdmin, async (req, res) => {
+  app.post("/api/users", accounts, signedIn, requireAdmin, async (req, res) => {
     const { username, password, type } = req.body ?? {};
     const error = usernameError(username) ?? passwordError(password) ?? (isUserType(type) ? null : "Pick a user type.");
     if (error) return void res.status(400).json({ error });

@@ -14,7 +14,7 @@ function TypeBadge({ type }: { type: UserType }) {
 }
 
 export function AccountCard() {
-  const { user, signOut } = useAuth();
+  const { user, demoOnly, signOut } = useAuth();
   const { flash } = useFlash();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -39,7 +39,7 @@ export function AccountCard() {
     <section className="card">
       <div className="card-head">
         <h2>Your account</h2>
-        <button type="button" className="btn" onClick={() => void signOut()}><IconLogout size={15} aria-hidden="true" />Sign out</button>
+        {!demoOnly && <button type="button" className="btn" onClick={() => void signOut()}><IconLogout size={15} aria-hidden="true" />Sign out</button>}
       </div>
       <dl className="kv">
         <dt>Username</dt><dd>{user.username}</dd>

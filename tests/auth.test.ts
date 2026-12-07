@@ -38,7 +38,7 @@ const setup = (agent: ReturnType<typeof request.agent>, username = "jason", pass
 describe("first run and signing in", () => {
   it("asks for setup, creates the admin, and signs them in", async () => {
     const agent = request.agent(server.app);
-    expect((await agent.get("/api/auth/session").expect(200)).body).toEqual({ user: null, needsSetup: true, demoAvailable: true });
+    expect((await agent.get("/api/auth/session").expect(200)).body).toEqual({ user: null, needsSetup: true, demoAvailable: true, demoOnly: false });
 
     const res = await setup(agent).expect(201);
     expect(res.body).toMatchObject({ username: "jason", type: "admin" });

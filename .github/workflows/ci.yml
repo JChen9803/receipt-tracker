@@ -21,8 +21,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-  # After tests pass on main, publish the container image to GitHub's registry:
-  # ghcr.io/<owner>/receipt-tracker:latest (plus a tag per commit).
+  # After tests pass on main, publish the container images to GitHub's registry:
+  # ghcr.io/<owner>/receipt-tracker:latest, and :demo for the public demo-only copy (plus a tag per commit of each).
   image:
     needs: test
     if: github.event_name == 'push'
@@ -54,3 +54,34 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - id: demo-meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=demo,enable={{is_default_branch}}
+            type=sha,prefix=demo-sha-
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          build-args: DEMO_ONLY=on
+          tags: ${{ steps.demo-meta.outputs.tags }}
+          labels: ${{ steps.demo-meta.outputs.labels }}
+          cache-from: type=gha
+
+  # Redeploys the demo on Fly.io with the image just published. Runs only once it's set up:
+  # a repository variable FLY_APP (the Fly app's name) and a secret FLY_API_TOKEN. See deploy/FLY.md.
+  fly:
+    needs: image
+    if: github.event_name == 'push' && vars.FLY_APP != ''
+    runs-on: ubuntu-latest
+    concurrency: fly-demo
+    steps:
+      - uses: actions/checkout@v7
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      # The image name has to be lowercase, unlike the owner's GitHub name.
+      - run: flyctl deploy --app "${{ vars.FLY_APP }}" --image "ghcr.io/${GITHUB_REPOSITORY,,}:demo-sha-${GITHUB_SHA::7}"
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

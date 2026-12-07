@@ -13,3 +13,4 @@ client/dist
 .claude
 deploy
 *.md
+fly.toml
