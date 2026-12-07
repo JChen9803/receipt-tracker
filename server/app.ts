@@ -5,7 +5,7 @@ import { unlink, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import express, { type ErrorRequestHandler, type Request, type Response } from "express";
 import multer from "multer";
-import { isCategory, type ParserStatus, type ReceiptQuery, type ReceiptUpdate, type UploadResult } from "../shared/types.ts";
+import { BILL_CATEGORIES, isCategory, type ParserStatus, type ReceiptQuery, type ReceiptUpdate, type UploadResult } from "../shared/types.ts";
 import { Assistant, AssistantUnavailableError, type ChatFn, MAX_QUESTION_LENGTH } from "./assistant.ts";
 import { authRoutes, blockDemo, currentUser, requireUser } from "./auth.ts";
 import { categorize, rememberCorrection } from "./categorize.ts";
@@ -56,7 +56,7 @@ export function createApp(config: AppConfig) {
   // ---------- receipts ----------
   app.get("/api/receipts", (req, res) => {
     const { start, end } = dateArgs(req);
-    const { q, status, category, limit } = req.query;
+    const { q, status, category, limit, sort } = req.query;
     const query: ReceiptQuery = {
       start,
       end,
@@ -64,8 +64,11 @@ export function createApp(config: AppConfig) {
       status: status === "needs_review" || status === "confirmed" ? status : null,
       category: isCategory(category) ? category : null,
       limit: typeof limit === "string" && /^\d+$/.test(limit) ? Math.min(Number(limit), 500) : null,
+      sort: sort === "highest" ? "highest" : null,
     };
-    res.json(mine(res).listReceipts(query));
+    // bills=hide leaves out rent and utilities, as in /api/summary.
+    const bills = req.query.bills === "hide" ? { exclude_categories: [...BILL_CATEGORIES] } : {};
+    res.json(mine(res).listReceipts({ ...query, ...bills }));
   });
 
   app.get("/api/status", async (_req, res) => {

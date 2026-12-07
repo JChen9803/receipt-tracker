@@ -71,7 +71,7 @@ upload -> parser (image -> structured data) -> categorizer -> SQLite -> review s
 
 | Piece | File | Notes |
 |---|---|---|
-| JSON API | `server/app.ts` | Express 5. `GET/POST /api/receipts`, `GET/PATCH/DELETE /api/receipts/:id`, `/api/summary?group=month|category|merchant` (add `bills=hide` to leave out Housing and Utilities; month rows include a per-category split) |
+| JSON API | `server/app.ts` | Express 5. `GET/POST /api/receipts` (`sort=highest` for the biggest first, `bills=hide` to leave out Housing and Utilities), `GET/PATCH/DELETE /api/receipts/:id`, `/api/summary?group=month|category|merchant|item` (`bills=hide` as above; month rows include a per-category split; `item` is the line items on the most receipts) |
 | Storage | `server/db.ts` | SQLite via `node:sqlite` |
 | Parsers | `server/parsers/` | `ollama` (local vision model, JSON schema output, default with OCR fallback), `ocr` (tesseract.js + regex) |
 | Ask (assistant) | `server/assistant.ts` | `POST /api/ask`. The local model turns a question into a plan (metric, grouping, dates, filters) as JSON; the server checks it and runs fixed, parameterized SQL. The model then words the answer, and any dollar amount that isn't in the results gets the answer replaced by a computed one |

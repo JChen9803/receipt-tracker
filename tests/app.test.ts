@@ -192,6 +192,25 @@ describe("search, filters, flags and status", () => {
     await server.close();
   });
 
+  it("lists the biggest receipts, optionally without bills, and the items bought most often", async () => {
+    const server = appWith([
+      { merchant: "Trader Joe's", date: "2026-11-02", total: 20, category: "Groceries",
+        items: [{ name: "Bananas", price: 1.5 }, { name: "Milk", price: 4 }, { name: "bananas ", price: 1.5 }] },
+      { merchant: "Maple Court", date: "2026-11-01", total: 1850, category: "Housing", items: [] },
+      { merchant: "Aldi", date: "2026-11-09", total: 45, category: "Groceries", items: [{ name: "Bananas", price: 1.2 }] },
+      { merchant: "Costco", date: "2026-10-30", total: 99, category: "Groceries", items: [{ name: "Milk", price: 3.5 }] },
+    ]);
+    for (const b of ["a", "b", "c", "d"]) await send(server.app, b);
+    const ids = async (qs: string) => (await request(server.app).get(`/api/receipts?${qs}`).expect(200)).body.map((r: Receipt) => r.id);
+    expect(await ids("sort=highest")).toEqual([2, 4, 3, 1]);
+    expect(await ids("sort=highest&bills=hide&limit=2")).toEqual([4, 3]);
+    expect(await ids("sort=bogus")).toEqual([3, 1, 2, 4]); // newest first
+    const items = await request(server.app).get("/api/summary?group=item&start=2026-11-01&end=2026-11-30").expect(200);
+    // Bananas: on two receipts (twice on one, spelled two ways), Milk: on one in November.
+    expect(items.body).toEqual([{ label: "Bananas", total: 4.2, count: 2 }, { label: "Milk", total: 4, count: 1 }]);
+    await server.close();
+  });
+
   it("counts receipts by status", async () => {
     const server = appWith([{ merchant: "A", total: 1 }, { merchant: "B", total: 2 }]);
     expect((await request(server.app).get("/api/receipts/count").expect(200)).body)

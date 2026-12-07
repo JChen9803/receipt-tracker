@@ -1,9 +1,11 @@
 import { useNavigate, useSearchParams } from "react-router";
-import type { SummaryRow } from "../../../shared/types.ts";
+import type { Receipt, SummaryRow } from "../../../shared/types.ts";
 import { api } from "../api.ts";
 import { useApp } from "../appState.tsx";
 import { BillsToggle, useIncludeBills } from "../bills.tsx";
+import { CategoryTile } from "../categories.tsx";
 import { type MonthBar, MonthlyBars, RankedBars } from "../components/Charts.tsx";
+import { ReceiptRows } from "../components/ReceiptRows.tsx";
 import { addMonths, currentMonth, money, monthRange, monthlySeries } from "../format.ts";
 import { useAsync } from "../useAsync.ts";
 
@@ -17,6 +19,10 @@ interface InsightsData {
   trend: MonthBar[];
   categories: SummaryRow[];
   merchants: SummaryRow[];
+  /** Spending per category in the same number of months just before the range. */
+  previous: SummaryRow[];
+  biggest: Receipt[];
+  items: SummaryRow[];
 }
 
 export default function InsightsPage() {
@@ -28,12 +34,17 @@ export default function InsightsPage() {
   const end = currentMonth();
   const startMonth = addMonths(end, -(range.months - 1));
   const span = { start: monthRange(startMonth).start, end: monthRange(end).end };
+  const before = { start: monthRange(addMonths(startMonth, -range.months)).start, end: monthRange(addMonths(startMonth, -1)).end };
 
   const { data, error } = useAsync<InsightsData>(async () => {
-    const [byMonth, categories, merchants] = await Promise.all([
+    const [byMonth, categories, merchants, previous, biggest, items] = await Promise.all([
       api.summary("month", span, bills), api.summary("category", span, bills), api.summary("merchant", span, bills),
+      api.summary("category", before, bills),
+      // Rent and utilities come every month, so they're never "one-time", whatever the bills toggle says.
+      api.listReceipts({ ...span, sort: "highest", limit: 5 }, false),
+      api.summary("item", span, bills),
     ]);
-    return { trend: monthlySeries(startMonth, range.months, byMonth), categories, merchants };
+    return { trend: monthlySeries(startMonth, range.months, byMonth), categories, merchants, previous, biggest, items };
   }, [range.key, version, bills]);
 
   const total = data?.trend.reduce((s, m) => s + m.total, 0) ?? 0;
@@ -63,10 +74,16 @@ export default function InsightsPage() {
           <div className="stat"><div className="label">Top Merchant</div><div className="value row-title" style={{ fontSize: 18 }}>{data?.merchants[0]?.label ?? "–"}</div><div className="delta">{data?.merchants[0] ? `${data.merchants[0].count} receipts` : "no data"}</div></div>
         </section>
 
-        <section className="card">
-          <div className="card-head"><h2>Spending by Month</h2></div>
-          {data && <MonthlyBars rows={data.trend} highlight={end} onSelect={(m) => navigate(m === end ? "/" : `/?month=${m}`)} />}
-        </section>
+        <div className="grid-chart">
+          <section className="card">
+            <div className="card-head"><h2>Spending by Month</h2></div>
+            {data && <MonthlyBars rows={data.trend} highlight={end} onSelect={(m) => navigate(m === end ? "/" : `/?month=${m}`)} />}
+          </section>
+          <section className="card">
+            <div className="card-head"><h2>vs Previous {range.months} Months</h2></div>
+            {data && <Comparison current={data.categories} previous={data.previous} />}
+          </section>
+        </div>
 
         <div className="grid-2">
           <section className="card">
@@ -78,8 +95,76 @@ export default function InsightsPage() {
             {data && <RankedBars rows={data.merchants} limit={8} colored={false} />}
           </section>
         </div>
-        <p className="faint">Only receipts with a date and total are counted{bills ? "" : ", and bills (rent and utilities) are left out"}. Click a month to open it on the Dashboard.</p>
+
+        <div className="grid-2">
+          <section className="card">
+            <div className="card-head"><h2>Biggest One-Time Purchases</h2></div>
+            {data && (data.biggest.length ? <ReceiptRows receipts={data.biggest} /> : <p className="empty">Nothing to show yet.</p>)}
+          </section>
+          <section className="card">
+            <div className="card-head"><h2>Most Frequent Purchases</h2></div>
+            {data && <FrequentItems rows={data.items} />}
+          </section>
+        </div>
+        <p className="faint">Only receipts with a date and total are counted{bills ? "" : ", and bills (rent and utilities) are left out"}.{bills ? " Rent and utilities are never counted as one-time purchases." : ""} Click a month to open it on the Dashboard.</p>
       </div>
     </>
+  );
+}
+
+/** The range's total against the same number of months before it, and the categories that changed the most. */
+function Comparison({ current, previous }: { current: SummaryRow[]; previous: SummaryRow[] }) {
+  const sum = (rows: SummaryRow[]) => rows.reduce((s, r) => s + r.total, 0);
+  const now = sum(current);
+  const then = sum(previous);
+  if (!then) return <p className="empty">No receipts in the months before this to compare with.</p>;
+  const change = (now - then) / then;
+  const was = new Map(previous.map((r) => [r.label, r.total]));
+  const labels = new Set([...current.map((r) => r.label), ...previous.map((r) => r.label)]);
+  const moves = [...labels]
+    .map((label) => ({ label, diff: (current.find((r) => r.label === label)?.total ?? 0) - (was.get(label) ?? 0) }))
+    .filter((m) => Math.abs(m.diff) >= 0.01)
+    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
+    .slice(0, 5);
+  // Spending more is shown as bad (red), less as good (green).
+  const tone = (diff: number) => ({ color: diff > 0 ? "var(--danger)" : "var(--success)" });
+  return (
+    <div className="compare">
+      <div className="compare-total">
+        <span className="value num" style={Math.abs(change) < 0.005 ? undefined : tone(change)}>
+          {change > 0 ? "+" : change < 0 ? "−" : ""}{Math.abs(Math.round(change * 100))}%
+        </span>
+        <span className="muted num">{money(now)} vs {money(then)}</span>
+      </div>
+      <div className="compare-rows">
+        {moves.map((m) => (
+          <div key={m.label} className="compare-row">
+            <span><CategoryTile category={m.label} size={22} /><span className="row-title">{m.label}</span></span>
+            <span className="num" style={tone(m.diff)}>{m.diff > 0 ? "▲" : "▼"} {money(Math.abs(m.diff))}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Line items bought on the most receipts, with how often and what they cost in all. */
+function FrequentItems({ rows }: { rows: SummaryRow[] }) {
+  if (!rows.length) return <p className="empty">No line items yet. They come from the receipts you scan.</p>;
+  const most = rows[0].count;
+  return (
+    <div className="hbars">
+      {rows.slice(0, 8).map((r, i) => (
+        <div key={r.label}>
+          <div className="hbar-top">
+            <span><span className="row-title">{r.label}</span></span>
+            <span className="num muted">{r.count}× · {money(r.total)}</span>
+          </div>
+          <div className="hbar-track">
+            <div className="hbar-fill" style={{ width: `${(r.count / most) * 100}%`, background: "var(--accent)", animationDelay: `${i * 50}ms` }} />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

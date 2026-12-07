@@ -55,6 +55,8 @@ export interface ReceiptQuery {
   status?: ReceiptStatus | null;
   category?: Category | null;
   limit?: number | null;
+  /** Newest first unless set. */
+  sort?: AskSort | null;
 }
 
 /** GET /api/status: what reads receipts right now. */
@@ -72,7 +74,7 @@ export interface ParserStatus {
   processor?: "GPU" | "CPU" | "CPU + GPU" | null;
 }
 
-export type SummaryGroup = "month" | "category" | "merchant";
+export type SummaryGroup = "month" | "category" | "merchant" | "item";
 
 export interface SummaryRow {
   label: string;

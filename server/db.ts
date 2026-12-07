@@ -99,14 +99,14 @@ type ReceiptFields = Partial<Pick<Receipt, "merchant" | "date" | "total" | "curr
 const UPDATABLE = new Set(["merchant", "date", "total", "currency", "category", "status", "flags"]);
 
 // Whitelist: never interpolate user input into SQL.
-const GROUP_EXPRS: Record<SummaryGroup, string> = {
+const GROUP_EXPRS: Record<Exclude<SummaryGroup, "item">, string> = {
   month: "substr(date, 1, 7)",
   category: "category",
   merchant: "merchant",
 };
 
 export function isSummaryGroup(value: unknown): value is SummaryGroup {
-  return typeof value === "string" && Object.hasOwn(GROUP_EXPRS, value);
+  return value === "item" || (typeof value === "string" && Object.hasOwn(GROUP_EXPRS, value));
 }
 
 type Row = Record<string, SQLInputValue>;
@@ -411,15 +411,30 @@ export class UserReceipts {
       .run(this.userId, merchantKey, category);
   }
 
-  /** Spending per month (oldest first), category or merchant (largest first), for the charts.
-   * Receipts without a date or total are left out. */
+  /** Spending per month (oldest first), category or merchant (largest first), for the charts, or the items bought most
+   * often. Receipts without a date or total are left out. */
   summarize(group: SummaryGroup, start?: string | null, end?: string | null, { bills = true } = {}): SummaryRow[] {
     const filters: ReceiptFilters = { start, end, dated: true, exclude_categories: bills ? null : [...BILL_CATEGORIES] };
+    if (group === "item") return this.frequentItems(filters);
     const rows = this.spendBy(group, filters, group === "month" ? "oldest" : "highest")
       .map(({ label, total, count }) => ({ label, total, count }));
     if (group !== "month") return rows;
     const parts = this.monthParts(filters);
     return rows.map((r) => ({ ...r, parts: parts.get(r.label) ?? [] }));
+  }
+
+  /** The line items on the most receipts (an item twice on one receipt counts once), with what they cost in all.
+   * Names are matched ignoring case and surrounding spaces. */
+  private frequentItems(filters: ReceiptFilters, limit = 10): SummaryRow[] {
+    const { where, args } = this.filterSql(filters);
+    const name = "trim(json_extract(item.value, '$.name'))";
+    const sql = `SELECT MIN(${name}) AS label, COUNT(DISTINCT receipts.id) AS count,
+                        ROUND(SUM(COALESCE(json_extract(item.value, '$.price'), 0)), 2) AS total
+                 FROM receipts, json_each(receipts.items) AS item
+                 WHERE total IS NOT NULL AND ${where} AND COALESCE(${name}, '') != ''
+                 GROUP BY lower(${name}) ORDER BY count DESC, total DESC, label LIMIT ?`;
+    return (this.db.prepare(sql).all(...args, limit) as Row[])
+      .map((r) => ({ label: String(r.label), total: Number(r.total), count: Number(r.count) }));
   }
 
   /** Each month's spending per category (largest first), for the split monthly bars. */
