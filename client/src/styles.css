@@ -379,3 +379,14 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .user-list li:last-child { border-bottom: 0; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
 .form-row-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+
+/* ---------- demo ---------- */
+.auth-or { display: flex; align-items: center; gap: 12px; color: var(--text-3); font-size: 12px; margin: -2px 0; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.auth-demo { gap: 8px; }
+.auth-demo svg { color: var(--accent); }
+.demo-banner { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 10px 12px 10px 14px; border-radius: var(--radius-lg);
+  background: var(--accent-bg); color: var(--text); font-size: 13px; }
+.demo-banner > svg { flex: none; color: var(--accent); }
+.demo-banner > span { flex: 1; }
+.demo-banner .btn { height: 30px; background: var(--surface); }

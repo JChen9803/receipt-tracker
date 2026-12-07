@@ -5,7 +5,8 @@ import type { Express, Request, RequestHandler, Response } from "express";
 import {
   type AuthState, isUserType, MIN_PASSWORD_LENGTH, type User,
 } from "../shared/types.ts";
-import type { ReceiptDb } from "./db.ts";
+import { DEMO_USERNAME, type ReceiptDb } from "./db.ts";
+import { refreshDemo } from "./demo.ts";
 
 const COOKIE = "rt_session";
 const SESSION_DAYS = 30;
@@ -44,6 +45,7 @@ const DUMMY_HASH = await hashPassword(randomBytes(12).toString("hex"));
 export function usernameError(value: unknown): string | null {
   if (typeof value !== "string" || !value.trim()) return "Enter a username.";
   if (!/^[A-Za-z0-9._-]{2,32}$/.test(value.trim())) return "Usernames are 2–32 letters, numbers, dots, dashes or underscores.";
+  if (value.trim().toLowerCase() === DEMO_USERNAME) return "That name is kept for the demo. Pick another.";
   return null;
 }
 
@@ -103,6 +105,12 @@ export function requireUser(db: ReceiptDb): RequestHandler {
   };
 }
 
+/** The demo account can look at everything but change nothing. Put this before routes that change data. */
+export const blockDemo: RequestHandler = (_req, res, next) => {
+  if (currentUser(res).demo) return void res.status(403).json({ error: "This is the demo, so nothing can be changed. Sign in to your own account to add receipts." });
+  next();
+};
+
 const requireAdmin: RequestHandler = (_req, res, next) => {
   if (currentUser(res).type !== "admin") return void res.status(403).json({ error: "Only an admin can do that." });
   next();
@@ -139,8 +147,9 @@ class FailureLimit {
 
 // ---------- routes ----------
 
-/** /api/auth/* (open) and /api/users (admin). Call before requireUser guards the rest of /api. */
-export function authRoutes(app: Express, db: ReceiptDb): void {
+/** /api/auth/* (open) and /api/users (admin). Call before requireUser guards the rest of /api.
+ * `demo`: whether the sign-in page offers the demo account. */
+export function authRoutes(app: Express, db: ReceiptDb, { demo }: { demo: boolean }): void {
   const limit = new FailureLimit();
   const signedIn = requireUser(db);
 
@@ -149,8 +158,18 @@ export function authRoutes(app: Express, db: ReceiptDb): void {
     const body: AuthState = {
       user: token ? db.sessionUser(tokenId(token)) : null,
       needsSetup: db.userCount() === 0,
+      demoAvailable: demo,
     };
     res.json(body);
+  });
+
+  // The demo: made-up receipts, refreshed once a day so they cover the last six months.
+  app.post("/api/auth/demo", (req, res) => {
+    if (!demo) return void res.status(404).json({ error: "The demo is turned off." });
+    const user = db.demoUser();
+    refreshDemo(db.forUser(user.id));
+    signIn(db, req, res, user);
+    res.json(user);
   });
 
   // First run only: creates the admin account, which takes over any receipts from before sign-in existed.
@@ -190,7 +209,7 @@ export function authRoutes(app: Express, db: ReceiptDb): void {
   });
 
   // Signs out every other browser too, in case the old password was known to someone.
-  app.post("/api/auth/password", signedIn, async (req, res) => {
+  app.post("/api/auth/password", signedIn, blockDemo, async (req, res) => {
     const { current, next } = req.body ?? {};
     const user = currentUser(res);
     const login = db.findLogin(user.username);

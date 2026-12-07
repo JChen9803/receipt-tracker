@@ -60,7 +60,7 @@ CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 const OLD_RECEIPT_COLUMNS =
   "id, merchant, date, total, currency, category, items, image_path, image_hash, raw_text, status, created_at, flags";
 
-interface NewReceipt {
+export interface NewReceipt {
   merchant?: string | null;
   date?: string | null;
   total?: number | null;
@@ -72,7 +72,12 @@ interface NewReceipt {
   raw_text?: string | null;
   status?: ReceiptStatus;
   flags?: ReviewField[];
+  /** Defaults to now. */
+  created_at?: string;
 }
+
+/** The made-up account behind the sign-in page's demo button (see server/demo.ts). It has no usable password. */
+export const DEMO_USERNAME = "demo";
 
 /** ReceiptQuery plus filters only the server uses (for the assistant). */
 export interface ReceiptFilters extends ReceiptQuery {
@@ -174,8 +179,16 @@ export class ReceiptDb {
 
   // ---------- users ----------
 
+  /** Real accounts, not counting the demo. */
   userCount(): number {
-    return Number((this.db.prepare("SELECT COUNT(*) AS n FROM users").get() as Row).n);
+    return Number((this.db.prepare("SELECT COUNT(*) AS n FROM users WHERE username != ?").get(DEMO_USERNAME) as Row).n);
+  }
+
+  /** The demo account, created the first time it's needed. "!" is not a password hash, so no password signs in to it. */
+  demoUser(): User {
+    this.db.prepare("INSERT INTO users (username, password_hash, type) VALUES (?, '!', 'user') ON CONFLICT(username) DO NOTHING")
+      .run(DEMO_USERNAME);
+    return this.findLogin(DEMO_USERNAME)!.user;
   }
 
   /** Adds a user. Returns null if the username is taken (names are compared ignoring case). */
@@ -215,7 +228,8 @@ export class ReceiptDb {
   }
 
   listUsers(): User[] {
-    return (this.db.prepare("SELECT id, username, type, created_at FROM users ORDER BY id").all() as Row[]).map(toUser);
+    return (this.db.prepare("SELECT id, username, type, created_at FROM users WHERE username != ? ORDER BY id").all(DEMO_USERNAME) as Row[])
+      .map(toUser);
   }
 
   setPassword(userId: number, passwordHash: string): void {
@@ -257,16 +271,35 @@ export class UserReceipts {
       .prepare(
         `INSERT INTO receipts
            (user_id, merchant, date, total, currency, category, items,
-            image_path, image_hash, raw_text, status, flags)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+            image_path, image_hash, raw_text, status, flags, created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?, COALESCE(?, CURRENT_TIMESTAMP))`,
       )
       .run(
         this.userId, r.merchant ?? null, r.date ?? null, r.total ?? null,
         r.currency ?? "USD", r.category ?? "Other", JSON.stringify(r.items ?? []),
         r.image_path ?? null, r.image_hash ?? null, r.raw_text ?? null,
-        r.status ?? "needs_review", JSON.stringify(r.flags ?? []),
+        r.status ?? "needs_review", JSON.stringify(r.flags ?? []), r.created_at ?? null,
       );
     return Number(result.lastInsertRowid);
+  }
+
+  /** Replaces all of this user's receipts (for the demo account), marking them as added on `day` (YYYY-MM-DD). */
+  replaceAll(receipts: NewReceipt[], day: string): void {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      this.db.prepare("DELETE FROM receipts WHERE user_id = ?").run(this.userId);
+      for (const r of receipts) this.insertReceipt({ ...r, created_at: `${day} 12:00:00` });
+      this.db.exec("COMMIT");
+    } catch (err) {
+      this.db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+
+  /** The day replaceAll last ran for this user, or null. */
+  demoSeededOn(): string | null {
+    const row = this.db.prepare("SELECT substr(MAX(created_at), 1, 10) AS day FROM receipts WHERE user_id = ?").get(this.userId) as Row;
+    return (row.day as string | null) ?? null;
   }
 
   findByHash(imageHash: string): { id: number } | undefined {
@@ -437,6 +470,7 @@ function toUser(row: Row): User {
     username: String(row.username),
     type: row.type === "admin" ? "admin" : "user",
     created_at: String(row.created_at ?? ""),
+    ...(row.username === DEMO_USERNAME ? { demo: true } : {}),
   };
 }
 

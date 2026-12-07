@@ -1,4 +1,4 @@
-import { IconChartPie, IconHome, IconLayoutDashboard, IconList, IconLogout, IconSettings } from "@tabler/icons-react";
+import { IconChartPie, IconEye, IconHome, IconLayoutDashboard, IconList, IconLogout, IconSettings } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { useApp } from "../appState.tsx";
@@ -44,7 +44,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <span className="user-avatar" aria-hidden="true">{user.username.slice(0, 1)}</span>
           <span className="sidebar-user-name">
             <strong>{user.username}</strong>
-            <span className="faint">{user.type === "admin" ? "Admin" : "User"}</span>
+            <span className="faint">{user.demo ? "Demo" : user.type === "admin" ? "Admin" : "User"}</span>
           </span>
           <button type="button" className="icon-btn plain" onClick={() => void signOut()} aria-label="Sign out" title="Sign out">
             <IconLogout size={17} aria-hidden="true" />
@@ -53,6 +53,13 @@ export function Layout({ children }: { children: ReactNode }) {
       </aside>
 
       <main className="main">
+        {user.demo && (
+          <div className="demo-banner" role="note">
+            <IconEye size={17} aria-hidden="true" />
+            <span><strong>You're looking at the demo.</strong> The receipts are made up, and nothing can be changed.</span>
+            <button type="button" className="btn" onClick={() => void signOut()}>Sign in</button>
+          </div>
+        )}
         <FlashMessages />
         {children}
       </main>

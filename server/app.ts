@@ -7,7 +7,7 @@ import express, { type ErrorRequestHandler, type Request, type Response } from "
 import multer from "multer";
 import { isCategory, type ParserStatus, type ReceiptQuery, type ReceiptUpdate, type UploadResult } from "../shared/types.ts";
 import { Assistant, AssistantUnavailableError, type ChatFn, MAX_QUESTION_LENGTH } from "./assistant.ts";
-import { authRoutes, currentUser, requireUser } from "./auth.ts";
+import { authRoutes, blockDemo, currentUser, requireUser } from "./auth.ts";
 import { categorize, rememberCorrection } from "./categorize.ts";
 import { isSummaryGroup, ReceiptDb, type UserReceipts } from "./db.ts";
 import { getParser, type ParsedReceipt, type ReceiptParser } from "./parsers/index.ts";
@@ -23,6 +23,8 @@ export interface AppConfig {
   parser?: ReceiptParser;
   /** The model the assistant talks to. Defaults to Ollama (OLLAMA_HOST / OLLAMA_MODEL). */
   assistantChat?: ChatFn;
+  /** Offer the demo account on the sign-in page. Defaults to on unless DEMO=off. */
+  demo?: boolean;
 }
 
 export function createApp(config: AppConfig) {
@@ -39,7 +41,7 @@ export function createApp(config: AppConfig) {
 
   // ---------- sign-in ----------
   // /api/auth/* is open; everything else under /api, and the receipt photos, needs a signed-in user.
-  authRoutes(app, db);
+  authRoutes(app, db, { demo: config.demo ?? process.env.DEMO?.toLowerCase() !== "off" });
   const signedIn = requireUser(db);
   app.use("/api", signedIn);
   /** The signed-in user's receipts. Every receipt route goes through this, so nobody sees anyone else's. */
@@ -76,7 +78,7 @@ export function createApp(config: AppConfig) {
     res.json(receipt);
   });
 
-  app.post("/api/receipts", upload.single("receipt"), async (req, res) => {
+  app.post("/api/receipts", blockDemo, upload.single("receipt"), async (req, res) => {
     const file = req.file;
     if (!file || !file.originalname) {
       return void res.status(400).json({ error: "Choose a receipt image first." });
@@ -114,7 +116,7 @@ export function createApp(config: AppConfig) {
     res.status(201).json(body);
   });
 
-  app.patch("/api/receipts/:id", (req, res) => {
+  app.patch("/api/receipts/:id", blockDemo, (req, res) => {
     const id = Number(req.params.id);
     const receipts = mine(res);
     const receipt = receipts.getReceipt(id);
@@ -133,7 +135,7 @@ export function createApp(config: AppConfig) {
     res.json(receipts.getReceipt(id));
   });
 
-  app.delete("/api/receipts/:id", async (req, res) => {
+  app.delete("/api/receipts/:id", blockDemo, async (req, res) => {
     const image = mine(res).deleteReceipt(Number(req.params.id));
     if (image) await unlink(join(config.uploadDir, basename(image))).catch(() => {});
     res.status(204).end();

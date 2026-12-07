@@ -105,12 +105,16 @@ export interface User {
   username: string;
   type: UserType;
   created_at: string;
+  /** The demo account: made-up receipts, and nothing can be changed. */
+  demo?: boolean;
 }
 
 /** GET /api/auth/session: who is signed in, and whether the first (admin) account still needs creating. */
 export interface AuthState {
   user: User | null;
   needsSetup: boolean;
+  /** Whether the sign-in page offers the demo (DEMO=off hides it). */
+  demoAvailable: boolean;
 }
 
 /** Body for login, setup and adding a user. */

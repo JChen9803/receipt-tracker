@@ -42,6 +42,7 @@ export const api = {
   session: () => request<AuthState>("/api/auth/session"),
   login: (c: Credentials) => postJson<User>("/api/auth/login", c),
   setup: (c: Credentials) => postJson<User>("/api/auth/setup", c),
+  demo: () => postJson<User>("/api/auth/demo"),
   logout: () => postJson<void>("/api/auth/logout"),
   changePassword: (p: PasswordChange) => postJson<void>("/api/auth/password", p),
   users: () => request<User[]>("/api/users"),

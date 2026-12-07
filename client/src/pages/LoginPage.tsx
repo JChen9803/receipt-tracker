@@ -1,29 +1,40 @@
 /** The landing page: sign in, or on first run create the admin account. */
-import { IconAlertCircle, IconCamera, IconChartPie, IconEye, IconEyeOff, IconLock } from "@tabler/icons-react";
+import { IconAlertCircle, IconCamera, IconChartPie, IconEye, IconEyeOff, IconLock, IconSparkles } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import { MIN_PASSWORD_LENGTH, type User } from "../../../shared/types.ts";
 import { api } from "../api.ts";
 import { WordmarkText } from "../components/Wordmark.tsx";
 
-export default function LoginPage({ setup, onSignedIn }: { setup: boolean; onSignedIn: (user: User) => void }) {
+export default function LoginPage({ setup, demo, onSignedIn }: { setup: boolean; demo: boolean; onSignedIn: (user: User) => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"form" | "demo" | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (setup && password !== confirm) return setError("The two passwords don't match.");
-    setBusy(true);
+    setBusy("form");
     setError(null);
     try {
       const credentials = { username: username.trim(), password };
       onSignedIn(await (setup ? api.setup(credentials) : api.login(credentials)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't sign in. Try again.");
-      setBusy(false);
+      setBusy(null);
+    }
+  }
+
+  async function tryDemo() {
+    setBusy("demo");
+    setError(null);
+    try {
+      onSignedIn(await api.demo());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't open the demo. Try again.");
+      setBusy(null);
     }
   }
 
@@ -94,11 +105,21 @@ export default function LoginPage({ setup, onSignedIn }: { setup: boolean; onSig
 
           {error && <p className="auth-error" role="alert"><IconAlertCircle size={16} aria-hidden="true" />{error}</p>}
 
-          <button type="submit" className="btn primary large" disabled={busy || !username.trim() || !password}>
-            {busy ? <span className="spinner" aria-hidden="true" /> : null}
+          <button type="submit" className="btn primary large" disabled={busy !== null || !username.trim() || !password}>
+            {busy === "form" ? <span className="spinner" aria-hidden="true" /> : null}
             {setup ? "Create account" : "Sign in"}
           </button>
-          {!setup && <p className="faint auth-foot">No account yet? Ask the admin to add you.</p>}
+          {demo && (
+            <>
+              <div className="auth-or" aria-hidden="true"><span>or</span></div>
+              <button type="button" className="btn large auth-demo" onClick={() => void tryDemo()} disabled={busy !== null}>
+                {busy === "demo" ? <span className="spinner" aria-hidden="true" /> : <IconSparkles size={17} aria-hidden="true" />}
+                Try the demo
+              </button>
+              <p className="faint auth-foot">Look around with six months of made-up receipts. Nothing can be changed.</p>
+            </>
+          )}
+          {!setup && !demo && <p className="faint auth-foot">No account yet? Ask the admin to add you.</p>}
         </form>
       </main>
     </div>
