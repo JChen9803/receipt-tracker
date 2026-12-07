@@ -15,10 +15,10 @@ export function PrivateImage({ src, alt, compact = false, className = "" }: {
     <div className={`private-image${shown ? " shown" : ""}${compact ? " compact" : ""} ${className}`}>
       {shown ? (
         <>
-          <a href={src} target="_blank" rel="noreferrer" title="Open full size"><img src={src} alt={alt} /></a>
+          <a href={src} target="_blank" rel="noreferrer" title="Open Full Size"><img src={src} alt={alt} /></a>
           {!compact && (
             <button type="button" className="private-image-hide" onClick={() => setShown(false)}
-              aria-label="Hide receipt photo" title="Hide photo">
+              aria-label="Hide Receipt Photo" title="Hide Photo">
               <IconEyeOff size={16} aria-hidden="true" />
             </button>
           )}
@@ -27,7 +27,7 @@ export function PrivateImage({ src, alt, compact = false, className = "" }: {
         <>
           <img src={src} alt="" aria-hidden="true" draggable={false} />
           <button type="button" className="private-image-show" onClick={() => setShown(true)}
-            aria-label="Show receipt photo" title="Show photo">
+            aria-label="Show Receipt Photo" title="Show Photo">
             <span className="private-image-pill">
               <IconEye size={compact ? 18 : 16} aria-hidden="true" />
               {!compact && "Show receipt"}

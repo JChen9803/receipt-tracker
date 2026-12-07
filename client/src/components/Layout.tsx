@@ -48,7 +48,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <span className="faint">{user.demo ? "Demo" : user.type === "admin" ? "Admin" : "User"}</span>
           </span>
           {!demoOnly && (
-            <button type="button" className="icon-btn plain" onClick={() => void signOut()} aria-label="Sign out" title="Sign out">
+            <button type="button" className="icon-btn plain" onClick={() => void signOut()} aria-label="Sign Out" title="Sign Out">
               <IconLogout size={17} aria-hidden="true" />
             </button>
           )}
@@ -62,7 +62,7 @@ export function Layout({ children }: { children: ReactNode }) {
             {demoOnly
               ? <span><strong>You're looking at a demo.</strong> Most of the receipts are made up, nothing can be changed, and Ask is turned off.</span>
               : <span><strong>You're looking at the demo.</strong> Most of the receipts are made up, and nothing can be changed.</span>}
-            {!demoOnly && <button type="button" className="btn" onClick={() => void signOut()}>Sign in</button>}
+            {!demoOnly && <button type="button" className="btn" onClick={() => void signOut()}>Sign In</button>}
           </div>
         )}
         <FlashMessages />

@@ -88,13 +88,13 @@ export default function Dashboard() {
 
   const monthSwitch = (
     <div className="month-switch">
-      <button type="button" className="icon-btn plain" aria-label="Previous month" onClick={() => setMonth(prevMonth)}>
+      <button type="button" className="icon-btn plain" aria-label="Previous Month" onClick={() => setMonth(prevMonth)}>
         <IconChevronLeft size={16} />
       </button>
       <span className="month-label">
         <span key={month} className={direction ? `slide-${direction}` : undefined}>{monthName(month)}</span>
       </span>
-      <button type="button" className="icon-btn plain" aria-label="Next month" disabled={month >= thisMonth}
+      <button type="button" className="icon-btn plain" aria-label="Next Month" disabled={month >= thisMonth}
               style={{ visibility: month >= thisMonth ? "hidden" : "visible" }} onClick={() => setMonth(addMonths(month, 1))}>
         <IconChevronRight size={16} />
       </button>
@@ -115,7 +115,7 @@ export default function Dashboard() {
           <span className="spacer" />
           <div className="head-actions">
             <div className="head-buttons">
-              <button type="button" className="icon-btn" aria-label="Search receipts" onClick={() => navigate("/receipts?focus=search")}>
+              <button type="button" className="icon-btn" aria-label="Search Receipts" onClick={() => navigate("/receipts?focus=search")}>
                 <IconSearch size={17} />
               </button>
               <AddReceiptButtons />
@@ -125,9 +125,9 @@ export default function Dashboard() {
         </div>
 
         <div className="stack">
-          <section className="stats" aria-label="This month">
+          <section className="stats" aria-label="This Month">
             <div className="stat">
-              <StatTop label={bills ? "Spent" : "Spent, without bills"} icon={IconWallet} tint="blue" />
+              <StatTop label={bills ? "Spent" : "Spent (No Bills)"} icon={IconWallet} tint="blue" />
               <div className="value num">{money(shownSpent)}</div>
               <Delta change={spentChange} versus={prevName} upIsBad />
             </div>
@@ -142,22 +142,22 @@ export default function Dashboard() {
               <Delta change={avgChange} versus={prevName} upIsBad />
             </div>
             <Link className={`stat${reviewCount ? " warn" : ""}`} to="/receipts?status=needs_review">
-              <StatTop label="To review" icon={reviewCount ? IconAlertCircle : IconCircleCheck} tint={reviewCount ? "warn" : "ok"} />
+              <StatTop label="To Review" icon={reviewCount ? IconAlertCircle : IconCircleCheck} tint={reviewCount ? "warn" : "ok"} />
               <div key={reviewCount} className="value num pop">{reviewCount}</div>
-              <div className="delta">{reviewCount ? "Review now →" : "All caught up"}</div>
+              <div className="delta">{reviewCount ? "Review Now →" : "All caught up"}</div>
             </Link>
           </section>
 
           <div className="grid-2">
             <section className="card fill-card">
               <div className="card-head">
-                <h2>Monthly spending</h2>
+                <h2>Monthly Spending</h2>
                 <div className="chart-nav">
-                  <button type="button" className="icon-btn plain" aria-label="Show earlier months" onClick={() => scrollChart(-1)}>
+                  <button type="button" className="icon-btn plain" aria-label="Show Earlier Months" onClick={() => scrollChart(-1)}>
                     <IconChevronLeft size={15} />
                   </button>
                   <span className="faint">{monthName(chartStart, "short")} – {monthName(chartEnd, "short")}</span>
-                  <button type="button" className="icon-btn plain" aria-label="Show later months" disabled={chartEnd >= thisMonth}
+                  <button type="button" className="icon-btn plain" aria-label="Show Later Months" disabled={chartEnd >= thisMonth}
                           onClick={() => scrollChart(1)}>
                     <IconChevronRight size={15} />
                   </button>
@@ -166,7 +166,7 @@ export default function Dashboard() {
               {trend && <MonthlyBars rows={trend} highlight={month} onSelect={setMonth} />}
             </section>
             <section className="card">
-              <div className="card-head"><h2>By category</h2><span className="faint">{monthName(month, "short")}</span></div>
+              <div className="card-head"><h2>By Category</h2><span className="faint">{monthName(month, "short")}</span></div>
               {data && <RankedBars rows={data.categories} limit={6} />}
             </section>
           </div>
@@ -174,7 +174,7 @@ export default function Dashboard() {
           <section className="card">
             <div className="card-head">
               <h2>{receiptsTitle(month, thisMonth)}</h2>
-              <Link to="/receipts">View all</Link>
+              <Link to="/receipts">View All Receipts</Link>
             </div>
             {data && <MonthReceipts key={month} receipts={data.receipts} preview={5}
                                     empty={noReceipts(month, thisMonth, "drop a photo anywhere on this page, or use Add receipt")} />}
@@ -207,14 +207,14 @@ export default function Dashboard() {
           )}
 
           <section>
-            <div className="card-head"><h2>Top categories</h2></div>
+            <div className="card-head"><h2>Top Categories</h2></div>
             {data && <RankedBars rows={data.categories} limit={3} />}
           </section>
 
           <section>
             <div className="card-head">
               <h2>{receiptsTitle(month, thisMonth)}</h2>
-              <Link to="/receipts">View all</Link>
+              <Link to="/receipts">View All Receipts</Link>
             </div>
             {data && <MonthReceipts key={month} receipts={data.receipts} preview={4}
                                     empty={noReceipts(month, thisMonth, "scan one to get started")} />}
@@ -225,9 +225,9 @@ export default function Dashboard() {
   );
 }
 
-/** "This month's receipts", or "November 2026 receipts" for another month. */
+/** "This Month's Receipts", or "November 2026 Receipts" for another month. */
 function receiptsTitle(month: string, thisMonth: string): string {
-  return month === thisMonth ? "This month's receipts" : `${monthName(month)} receipts`;
+  return month === thisMonth ? "This Month's Receipts" : `${monthName(month)} Receipts`;
 }
 
 /** The month's newest few receipts, and a button that shows the rest of them (or hides them again). */
@@ -240,7 +240,7 @@ function MonthReceipts({ receipts, preview, empty }: { receipts: Receipt[]; prev
       <ReceiptRows receipts={all ? receipts : receipts.slice(0, preview)} />
       {more > 0 && (
         <button type="button" className="show-more" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? "Show fewer" : `Show all ${receipts.length} receipts`}
+          {all ? "Show Fewer" : `Show All ${receipts.length} Receipts`}
           <IconChevronDown size={15} aria-hidden="true" />
         </button>
       )}

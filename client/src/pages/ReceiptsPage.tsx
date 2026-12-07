@@ -67,20 +67,20 @@ export default function ReceiptsPage() {
       <div className="stack" style={{ gap: 12, marginBottom: 20 }}>
         <label className="search">
           <IconSearch size={16} aria-hidden="true" />
-          <span className="visually-hidden">Search receipts</span>
+          <span className="visually-hidden">Search Receipts</span>
           <input ref={searchRef} type="search" value={text} onChange={(e) => setText(e.target.value)}
                  placeholder="Search merchants, items, amounts" enterKeyHint="search" />
           {text && (
-            <button type="button" className="icon-btn plain" style={{ width: 24, height: 24 }} aria-label="Clear search" onClick={() => setText("")}>
+            <button type="button" className="icon-btn plain" style={{ width: 24, height: 24 }} aria-label="Clear Search" onClick={() => setText("")}>
               <IconX size={14} />
             </button>
           )}
         </label>
-        <div className="chips" role="group" aria-label="Filter receipts">
+        <div className="chips" role="group" aria-label="Filter Receipts">
           <button type="button" className={`chip${!status && !category ? " active" : ""}`}
                   onClick={() => update({ status: null, category: null })}>All</button>
           <button type="button" className={`chip${status ? " active" : ""}`} aria-pressed={!!status}
-                  onClick={() => update({ status: status ? null : "needs_review" })}>To review</button>
+                  onClick={() => update({ status: status ? null : "needs_review" })}>To Review</button>
           {CATEGORIES.map((c) => (
             <button key={c} type="button" className={`chip${category === c ? " active" : ""}`} aria-pressed={category === c}
                     onClick={() => update({ category: category === c ? null : c })}>{c}</button>

@@ -24,7 +24,7 @@ export function MonthlyBars({ rows, highlight, onSelect }: { rows: MonthBar[]; h
   const chart = useRef<HTMLDivElement>(null);
   useSlide(chart, rows.map((r) => r.label).join());
   return (
-    <div ref={chart} className="monthly-chart" role="group" aria-label="Spending by month">
+    <div ref={chart} className="monthly-chart" role="group" aria-label="Spending by Month">
       <div className={`bars${rows.length > 6 ? " many" : ""}${onSelect ? " clickable" : ""}`}>
         {active.length > 1 && (
           <div className="avg-line" style={{ bottom: `${(average / max) * 88}%` }} aria-hidden="true" />
@@ -55,7 +55,7 @@ export function MonthlyBars({ rows, highlight, onSelect }: { rows: MonthBar[]; h
       <div className="bar-labels" aria-hidden="true">
         {rows.map((r) => <span key={r.label} data-slide={`label-${r.label}`} className={r.label === highlight ? "current" : ""}>{r.short}</span>)}
       </div>
-      {active.length > 1 && <p className="chart-key"><span className="avg-key" aria-hidden="true" />Average month {money(average)}</p>}
+      {active.length > 1 && <p className="chart-key"><span className="avg-key" aria-hidden="true" />Average Month {money(average)}</p>}
     </div>
   );
 }

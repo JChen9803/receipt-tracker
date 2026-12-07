@@ -112,8 +112,8 @@ export function AskAssistant() {
           type="button"
           className={`ask-fab${onReview ? " hide-on-phone" : ""}`}
           onClick={() => setOpen(true)}
-          aria-label="Ask about your spending"
-          title="Ask about your spending"
+          aria-label="Ask About Your Spending"
+          title="Ask About Your Spending"
         >
           {busy ? <span className="spinner" aria-hidden="true" /> : <Sparkle size={22} />}
           <span className="ask-fab-label" aria-hidden="true">Ask</span>
@@ -124,7 +124,7 @@ export function AskAssistant() {
         <section
           className="ask-panel"
           role="dialog"
-          aria-label="Ask about your spending"
+          aria-label="Ask About Your Spending"
           onKeyDown={(e) => { if (e.key === "Escape") close(); }}
         >
           <header className="ask-panel-head">
@@ -133,7 +133,7 @@ export function AskAssistant() {
             <span style={{ flex: 1 }} />
             {turns.length > 0 && (
               <button type="button" className="icon-btn plain" onClick={() => setTurns([])} disabled={busy}
-                aria-label="Clear conversation" title="Clear conversation">
+                aria-label="Clear Conversation" title="Clear Conversation">
                 <IconTrash size={17} aria-hidden="true" />
               </button>
             )}
@@ -152,7 +152,7 @@ export function AskAssistant() {
 
             {turns.length === 0 ? (
               <div className="ask-empty">
-                <h2>Ask about your spending</h2>
+                <h2>Ask About Your Spending</h2>
                 <p className="muted">
                   Answered from your receipts by the local model{status?.model ? ` (${status.model})` : ""}.
                   Nothing leaves your network.
@@ -223,7 +223,7 @@ function ResultView({ result }: { result: AskResult }) {
     <>
       <p className="ask-text">{result.answer}</p>
       {result.description.length > 0 && (
-        <div className="chips" style={{ flexWrap: "wrap", marginTop: 10 }} aria-label="What was looked up">
+        <div className="chips" style={{ flexWrap: "wrap", marginTop: 10 }} aria-label="What Was Looked Up">
           {result.description.map((d) => <span key={d} className="chip">{d}</span>)}
         </div>
       )}

@@ -39,10 +39,10 @@ export function useIncludeBills(): [boolean, (on: boolean) => void] {
 export function BillsToggle() {
   const [on, set] = useIncludeBills();
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label="Include bills" className="switch" onClick={() => set(!on)}
+    <button type="button" role="switch" aria-checked={on} aria-label="Include Bills" className="switch" onClick={() => set(!on)}
             title="Rent and utilities are left out of the charts unless this is on">
       <span className="switch-track" aria-hidden="true"><span className="switch-knob" /></span>
-      Include bills
+      Include Bills
     </button>
   );
 }

@@ -109,10 +109,10 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
         <button type="button" className="icon-btn plain" aria-label="Back" onClick={() => (canGoBack() ? navigate(-1) : navigate("/"))}>
           <IconChevronLeft size={18} />
         </button>
-        <h1>{confirmed ? "Receipt" : "Review receipt"}</h1>
-        <span key={r.status} className={`status-chip pop ${r.status}`}>{confirmed ? "Confirmed" : "Needs review"}</span>
+        <h1>{confirmed ? "Receipt" : "Review Receipt"}</h1>
+        <span key={r.status} className={`status-chip pop ${r.status}`}>{confirmed ? "Confirmed" : "Needs Review"}</span>
         <span className="spacer" />
-        <button type="button" className="icon-btn plain" aria-label="Delete receipt" title="Delete receipt" onClick={onDelete}>
+        <button type="button" className="icon-btn plain" aria-label="Delete Receipt" title="Delete Receipt" onClick={onDelete}>
           <IconTrash size={17} />
         </button>
       </div>
@@ -168,20 +168,20 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
               </div>
               {r.items.length > ITEMS_PREVIEW && (
                 <button type="button" className="link-btn" onClick={() => setShowAllItems((s) => !s)} aria-expanded={showAllItems}>
-                  {showAllItems ? "Show fewer" : `${r.items.length - ITEMS_PREVIEW} more`}
+                  {showAllItems ? "Show Fewer" : `${r.items.length - ITEMS_PREVIEW} More`}
                 </button>
               )}
             </div>
           )}
 
           <details className="raw">
-            <summary>Raw parser output</summary>
+            <summary>Raw Parser Output</summary>
             <pre>{r.raw_text || "(nothing extracted)"}</pre>
           </details>
 
           <div className="confirm-bar">
             <button type="submit" form="receipt-form" className="btn primary large" style={{ width: "100%" }} disabled={saving}>
-              {saving ? "Saving…" : confirmed ? "Save changes" : "Confirm receipt"}
+              {saving ? "Saving…" : confirmed ? "Save Changes" : "Confirm Receipt"}
             </button>
           </div>
         </section>
