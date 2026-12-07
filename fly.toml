@@ -9,8 +9,11 @@ primary_region = "iad"
 [env]
   # Already on in the :demo image; set here too so this copy can never offer sign-in or setup.
   DEMO_ONLY = "on"
+  # The port the server listens on. Must match internal_port below; the image already uses 5000.
+  PORT = "5000"
 
 [http_service]
+  # Fly's dashboard launch assumes 8080; this app listens on 5000 (PORT above).
   internal_port = 5000
   force_https = true
   # Sleeps when nobody's visiting, and wakes in about a second when someone does.

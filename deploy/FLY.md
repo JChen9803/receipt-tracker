@@ -70,3 +70,7 @@ It prints the DNS record to add at your domain's registrar. Once that's in, Fly 
 - `fly status`: is it running or suspended.
 - `fly logs`: what the server is printing.
 - `fly scale show`: should say 1 machine, 512 MB. If it shows 2, run `fly scale count 1`.
+
+## If a deploy times out waiting for health checks
+
+The app listens on port 5000. Fly's check fails if it looks anywhere else. Launching from Fly's dashboard writes its own `fly.toml` with `internal_port = 8080` and pushes it to a `flyio-new-files` branch. Don't merge that branch: the `fly.toml` in this repository (port 5000, 512 MB) is the one to deploy.
