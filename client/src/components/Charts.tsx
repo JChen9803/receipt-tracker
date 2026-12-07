@@ -14,8 +14,8 @@ export interface MonthBar {
 
 /**
  * Vertical bars, one per month, each split into its categories with its amount on top, and a dashed line at the
- * average month (of months with spending), explained in a key below. `highlight` is the month drawn at full strength; with `onSelect`, clicking a month picks it.
- * Bars are keyed by month, so moving to the next or previous month slides the whole row sideways (see useSlide).
+ * average month (of months with spending), explained in a key below. `highlight` is the month drawn at full strength;
+ * with `onSelect`, clicking a month picks it. Bars are keyed by month, so moving to the next or previous month slides the whole row sideways (see useSlide).
  */
 export function MonthlyBars({ rows, highlight, onSelect }: { rows: MonthBar[]; highlight?: string; onSelect?: (month: string) => void }) {
   const max = Math.max(...rows.map((r) => r.total), 1);
