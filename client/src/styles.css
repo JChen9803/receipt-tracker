@@ -188,8 +188,10 @@ button.chip.active { background: var(--primary); color: var(--on-primary); }
 .switch[aria-checked="true"] .switch-knob { transform: translateX(14px); }
 .switch:active .switch-knob { width: 19px; } /* a little squish while pressed */
 .switch[aria-checked="true"]:active .switch-knob { transform: translateX(11px); }
-.phone-month-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.phone-month-row .month-switch { margin-top: 0; }
+/* Dashboard header, right side: search and Add receipt, with the Include bills switch underneath. */
+.head-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.head-buttons { display: flex; align-items: center; gap: 10px; }
+.stack > .switch { justify-self: start; margin: -6px 0; } /* phone: under the Add receipt buttons */
 .month-group + .month-group { margin-top: 20px; }
 .month-group-head { display: flex; justify-content: space-between; padding: 0 0 6px; font-size: 12px; color: var(--text-2); font-weight: 500; }
 

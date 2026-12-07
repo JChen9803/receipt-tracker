@@ -97,11 +97,15 @@ export default function Dashboard() {
             {monthSwitch}
           </div>
           <span className="spacer" />
-          <BillsToggle />
-          <button type="button" className="icon-btn" aria-label="Search receipts" onClick={() => navigate("/receipts?focus=search")}>
-            <IconSearch size={17} />
-          </button>
-          <AddReceiptButtons />
+          <div className="head-actions">
+            <div className="head-buttons">
+              <button type="button" className="icon-btn" aria-label="Search receipts" onClick={() => navigate("/receipts?focus=search")}>
+                <IconSearch size={17} />
+              </button>
+              <AddReceiptButtons />
+            </div>
+            <BillsToggle />
+          </div>
         </div>
 
         <div className="stack">
@@ -152,7 +156,7 @@ export default function Dashboard() {
       <div className="phone-only">
         <div className="stack">
           <div>
-            <div className="phone-month-row">{monthSwitch}<BillsToggle /></div>
+            {monthSwitch}
             <div className="headline num">{money(shownSpent)}</div>
             <p className="muted">
               {prevSpent > 0
@@ -162,6 +166,7 @@ export default function Dashboard() {
           </div>
 
           <AddReceiptButtons large />
+          <BillsToggle />
 
           {reviewCount > 0 && (
             <Link className="banner" to="/receipts?status=needs_review">
