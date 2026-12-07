@@ -177,7 +177,7 @@ function TopMerchants({ rows, previous }: { rows?: SummaryRow[]; previous?: Summ
   const [by, setBy] = useState<"spent" | "visits">("spent");
   const sorted = [...(rows ?? [])]
     .sort(by === "visits" ? (a, b) => b.count - a.count || b.total - a.total : () => 0)
-    .slice(0, 8);
+    .slice(0, 5);
   const list = useRef<HTMLDivElement>(null);
   useReorder(list, sorted.map((r) => r.label).join() + by);
   const value = (r: SummaryRow) => (by === "visits" ? r.count : r.total);
