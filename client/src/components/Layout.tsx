@@ -1,4 +1,4 @@
-import { IconChartPie, IconHome, IconLayoutDashboard, IconList, IconReceipt, IconSettings } from "@tabler/icons-react";
+import { IconChartPie, IconHome, IconLayoutDashboard, IconList, IconSettings } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { useApp } from "../appState.tsx";
@@ -17,8 +17,9 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="app">
       <aside className="sidebar" aria-label="Main">
-        <Link className="brand" to="/">
-          <span className="brand-mark"><IconReceipt size={17} aria-hidden="true" /></span>Receipts
+        <Link className="wordmark" to="/" aria-label="Receipt Tracker, go to Dashboard">
+          <span className="wordmark-main">Receipt</span>
+          <span className="wordmark-sub"><span className="wordmark-perf" aria-hidden="true" />Tracker</span>
         </Link>
         <nav style={{ display: "grid", gap: 2 }}>
           {NAV.map((item) => (
