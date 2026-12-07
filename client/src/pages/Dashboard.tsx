@@ -1,5 +1,5 @@
 import {
-  type Icon, IconAlertCircle, IconArrowDownRight, IconArrowUpRight, IconChevronLeft, IconChevronRight, IconCircleCheck, IconReceipt, IconScale,
+  type Icon, IconAlertCircle, IconArrowDownRight, IconArrowUpRight, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconReceipt, IconScale,
   IconSearch, IconWallet,
 } from "@tabler/icons-react";
 import { useState } from "react";
@@ -23,8 +23,8 @@ interface DashboardData {
   current: MonthTotals;
   previous: MonthTotals;
   categories: SummaryRow[];
-  /** The selected month's newest receipts. */
-  recent: Receipt[];
+  /** All of the selected month's receipts, newest first. */
+  receipts: Receipt[];
 }
 
 /**
@@ -54,12 +54,12 @@ export default function Dashboard() {
   const prevMonth = addMonths(month, -1);
 
   const { data, error } = useAsync<DashboardData>(async () => {
-    const [byMonth, categories, recent] = await Promise.all([
+    const [byMonth, categories, receipts] = await Promise.all([
       api.summary("month", { start: monthRange(prevMonth).start, end: monthRange(month).end }, bills),
       api.summary("category", monthRange(month), bills),
-      api.listReceipts({ ...monthRange(month), limit: 5 }),
+      api.listReceipts({ ...monthRange(month), limit: 500 }), // a month is a few dozen; the card shows 5 until "Show all"
     ]);
-    return { current: totalsFor(byMonth, month), previous: totalsFor(byMonth, prevMonth), categories, recent };
+    return { current: totalsFor(byMonth, month), previous: totalsFor(byMonth, prevMonth), categories, receipts };
   }, [month, version, bills]);
 
   // The chart's six months. Clicking a bar or its arrows doesn't move the selection out of view; only when the
@@ -173,12 +173,11 @@ export default function Dashboard() {
 
           <section className="card">
             <div className="card-head">
-              <h2>Recent receipts <span className="head-note">{monthName(month)}</span></h2>
+              <h2>{receiptsTitle(month, thisMonth)}</h2>
               <Link to="/receipts">View all</Link>
             </div>
-            {data && (data.recent.length
-              ? <ReceiptRows receipts={data.recent} />
-              : <p className="empty">{noReceipts(month, thisMonth, "drop a photo anywhere on this page, or use Add receipt")}</p>)}
+            {data && <MonthReceipts key={month} receipts={data.receipts} preview={5}
+                                    empty={noReceipts(month, thisMonth, "drop a photo anywhere on this page, or use Add receipt")} />}
           </section>
         </div>
       </div>
@@ -214,12 +213,11 @@ export default function Dashboard() {
 
           <section>
             <div className="card-head">
-              <h2>Recent <span className="head-note">{monthName(month, "short")}</span></h2>
+              <h2>{receiptsTitle(month, thisMonth)}</h2>
               <Link to="/receipts">View all</Link>
             </div>
-            {data && (data.recent.length
-              ? <ReceiptRows receipts={data.recent.slice(0, 4)} />
-              : <p className="empty">{noReceipts(month, thisMonth, "scan one to get started")}</p>)}
+            {data && <MonthReceipts key={month} receipts={data.receipts} preview={4}
+                                    empty={noReceipts(month, thisMonth, "scan one to get started")} />}
           </section>
         </div>
       </div>
@@ -227,7 +225,30 @@ export default function Dashboard() {
   );
 }
 
-/** Empty "Recent receipts": this month invites you to add one; past months just say so. */
+/** "This month's receipts", or "November 2026 receipts" for another month. */
+function receiptsTitle(month: string, thisMonth: string): string {
+  return month === thisMonth ? "This month's receipts" : `${monthName(month)} receipts`;
+}
+
+/** The month's newest few receipts, and a button that shows the rest of them (or hides them again). */
+function MonthReceipts({ receipts, preview, empty }: { receipts: Receipt[]; preview: number; empty: string }) {
+  const [all, setAll] = useState(false);
+  if (!receipts.length) return <p className="empty">{empty}</p>;
+  const more = receipts.length - preview;
+  return (
+    <>
+      <ReceiptRows receipts={all ? receipts : receipts.slice(0, preview)} />
+      {more > 0 && (
+        <button type="button" className="show-more" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${receipts.length} receipts`}
+          <IconChevronDown size={15} aria-hidden="true" />
+        </button>
+      )}
+    </>
+  );
+}
+
+/** Empty receipts card: this month invites you to add one; past months just say so. */
 function noReceipts(month: string, thisMonth: string, hint: string): string {
   return month === thisMonth ? `No receipts this month yet. To add one, ${hint}.` : `No receipts in ${monthName(month)}.`;
 }

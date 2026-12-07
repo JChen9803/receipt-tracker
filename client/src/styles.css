@@ -118,8 +118,7 @@ input, select, button, textarea { font: inherit; color: inherit; }
 .month-switch .icon-btn:hover { background: var(--accent-bg); color: var(--accent); }
 
 /* ---------- charts ---------- */
-/* Card-title extras: a faint note after a title, and the chart's ‹ Jul – Dec › scroller. */
-.head-note { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--text-3); }
+/* The chart's ‹ Jul – Dec › scroller, in its card title. */
 .chart-nav { display: flex; align-items: center; gap: 2px; margin: -6px -6px -6px 0; }
 .chart-nav .icon-btn { width: 26px; height: 26px; }
 .chart-nav .icon-btn:disabled { opacity: 0.3; cursor: default; }
@@ -197,6 +196,13 @@ button.chip.active { background: var(--primary); color: var(--on-primary); }
 .head-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .head-buttons { display: flex; align-items: center; gap: 10px; }
 .stack > .switch { justify-self: start; margin: -6px 0; } /* phone: under the Add receipt buttons */
+/* "Show all 24 receipts" under a receipt list; the arrow flips when they're showing. */
+.show-more { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; margin-top: 6px; padding: 8px;
+             border: 0; border-top: 1px solid var(--line); background: none; color: var(--text-2); font-size: 13px; font-weight: 500;
+             cursor: pointer; border-radius: 0 0 var(--radius) var(--radius); }
+.show-more:hover { color: var(--text); background: var(--fill); }
+.show-more svg { transition: transform 0.25s var(--ease-out); }
+.show-more[aria-expanded="true"] svg { transform: rotate(180deg); }
 .month-group + .month-group { margin-top: 20px; }
 .month-group-head { display: flex; justify-content: space-between; padding: 0 0 6px; font-size: 12px; color: var(--text-2); font-weight: 500; }
 
