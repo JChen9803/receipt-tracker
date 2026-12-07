@@ -24,7 +24,7 @@ export default function InsightsPage() {
   const { version } = useApp();
   const [bills] = useIncludeBills();
   const navigate = useNavigate();
-  const range = RANGES.find((r) => r.key === params.get("range")) ?? RANGES[2];
+  const range = RANGES.find((r) => r.key === params.get("range")) ?? RANGES[0];
   const end = currentMonth();
   const startMonth = addMonths(end, -(range.months - 1));
   const span = { start: monthRange(startMonth).start, end: monthRange(end).end };
@@ -48,7 +48,7 @@ export default function InsightsPage() {
         <div className="chips" role="group" aria-label="Time Range">
           {RANGES.map((r) => (
             <button key={r.key} type="button" className={`chip${r.key === range.key ? " active" : ""}`} aria-pressed={r.key === range.key}
-                    onClick={() => setParams(r.key === "12" ? {} : { range: r.key })}>{r.label}</button>
+                    onClick={() => setParams(r.key === "3" ? {} : { range: r.key })}>{r.label}</button>
           ))}
         </div>
       </div>
@@ -57,7 +57,7 @@ export default function InsightsPage() {
 
       <div className="stack">
         <section className="stats" aria-label="Summary">
-          <div className="stat"><div className="label">Total</div><div className="value num">{money(total)}</div><div className="delta">last {range.label}</div></div>
+          <div className="stat"><div className="label">Total</div><div className="value num">{money(total)}</div><div className="delta">last {range.months} months</div></div>
           <div className="stat"><div className="label">Per Month</div><div className="value num">{money(activeMonths ? total / activeMonths : 0)}</div><div className="delta">average of months with receipts</div></div>
           <div className="stat"><div className="label">Top Category</div><div className="value" style={{ fontSize: 18 }}>{data?.categories[0]?.label ?? "–"}</div><div className="delta">{data?.categories[0] ? money(data.categories[0].total) : "no data"}</div></div>
           <div className="stat"><div className="label">Top Merchant</div><div className="value row-title" style={{ fontSize: 18 }}>{data?.merchants[0]?.label ?? "–"}</div><div className="delta">{data?.merchants[0] ? `${data.merchants[0].count} receipts` : "no data"}</div></div>
