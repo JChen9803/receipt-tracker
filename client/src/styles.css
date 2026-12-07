@@ -118,6 +118,8 @@ input, select, button, textarea { font: inherit; color: inherit; }
 .month-switch .icon-btn:hover { background: var(--accent-bg); color: var(--accent); }
 
 /* ---------- charts ---------- */
+/* overflow: clip hides the month that slides out past the edge (and the one sliding in) without cutting off the amounts. */
+.monthly-chart { overflow-x: clip; }
 .bars { display: flex; align-items: flex-end; gap: 8px; height: 140px; }
 /* In a card that's taller than it needs (its neighbour in the row is longer), the bars grow to fill it. */
 .fill-card { display: flex; flex-direction: column; }
