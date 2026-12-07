@@ -1,7 +1,14 @@
 /** The demo account: made-up receipts so someone can look around without uploading anything.
- * Receipts cover the last six months plus this month, 20–30 a month, and are rebuilt each day so they stay current. */
+ * Receipts cover the last six months plus this month, 20–30 a month, and are rebuilt each day so they stay current.
+ * The newest ten get pictures, kept in their own folder, never in uploads/. */
+import { mkdir, readdir, unlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { Category, LineItem, ReviewField } from "../shared/types.ts";
 import type { NewReceipt, UserReceipts } from "./db.ts";
+import { renderReceiptImage } from "./demoImages.ts";
+
+/** How many of the newest demo receipts have a picture. */
+export const DEMO_PHOTOS = 10;
 
 type Item = [name: string, min: number, max: number];
 
@@ -225,9 +232,20 @@ export function demoReceipts(today: Date): NewReceipt[] {
   return out;
 }
 
-/** Fills the demo account with fresh receipts, unless it already got today's set. */
-export function refreshDemo(receipts: UserReceipts, today = new Date()): void {
+/** Fills the demo account with fresh receipts and pictures in `imageDir`, unless it already got today's set. */
+export async function refreshDemo(receipts: UserReceipts, imageDir: string, today = new Date()): Promise<void> {
   const day = iso(today.getFullYear(), today.getMonth(), today.getDate());
   if (receipts.demoSeededOn() === day) return;
-  receipts.replaceAll(demoReceipts(today), day);
+  const all = demoReceipts(today);
+  const newest = all.slice(-DEMO_PHOTOS);
+
+  await mkdir(imageDir, { recursive: true });
+  for (const old of await readdir(imageDir)) {
+    if (/^demo-.*.jpg$/.test(old)) await unlink(join(imageDir, old)).catch(() => {});
+  }
+  for (const [i, r] of newest.entries()) {
+    r.image_path = `demo-${day}-${i + 1}.jpg`;
+    await writeFile(join(imageDir, r.image_path), await renderReceiptImage(r));
+  }
+  receipts.replaceAll(all, day);
 }

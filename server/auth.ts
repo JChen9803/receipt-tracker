@@ -149,7 +149,7 @@ class FailureLimit {
 
 /** /api/auth/* (open) and /api/users (admin). Call before requireUser guards the rest of /api.
  * `demo`: whether the sign-in page offers the demo account. */
-export function authRoutes(app: Express, db: ReceiptDb, { demo }: { demo: boolean }): void {
+export function authRoutes(app: Express, db: ReceiptDb, { demo, demoImageDir }: { demo: boolean; demoImageDir: string }): void {
   const limit = new FailureLimit();
   const signedIn = requireUser(db);
 
@@ -164,10 +164,10 @@ export function authRoutes(app: Express, db: ReceiptDb, { demo }: { demo: boolea
   });
 
   // The demo: made-up receipts, refreshed once a day so they cover the last six months.
-  app.post("/api/auth/demo", (req, res) => {
+  app.post("/api/auth/demo", async (req, res) => {
     if (!demo) return void res.status(404).json({ error: "The demo is turned off." });
     const user = db.demoUser();
-    refreshDemo(db.forUser(user.id));
+    await refreshDemo(db.forUser(user.id), demoImageDir);
     signIn(db, req, res, user);
     res.json(user);
   });

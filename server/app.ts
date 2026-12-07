@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { unlink, writeFile } from "node:fs/promises";
-import { basename, extname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import express, { type ErrorRequestHandler, type Request, type Response } from "express";
 import multer from "multer";
 import { isCategory, type ParserStatus, type ReceiptQuery, type ReceiptUpdate, type UploadResult } from "../shared/types.ts";
@@ -25,6 +25,8 @@ export interface AppConfig {
   assistantChat?: ChatFn;
   /** Offer the demo account on the sign-in page. Defaults to on unless DEMO=off. */
   demo?: boolean;
+  /** Where the demo's made-up receipt pictures go. Defaults to demo-images/ next to the database, apart from real uploads. */
+  demoImageDir?: string;
 }
 
 export function createApp(config: AppConfig) {
@@ -41,7 +43,8 @@ export function createApp(config: AppConfig) {
 
   // ---------- sign-in ----------
   // /api/auth/* is open; everything else under /api, and the receipt photos, needs a signed-in user.
-  authRoutes(app, db, { demo: config.demo ?? process.env.DEMO?.toLowerCase() !== "off" });
+  const demoImageDir = config.demoImageDir ?? join(dirname(config.dbPath), "demo-images");
+  authRoutes(app, db, { demo: config.demo ?? process.env.DEMO?.toLowerCase() !== "off", demoImageDir });
   const signedIn = requireUser(db);
   app.use("/api", signedIn);
   /** The signed-in user's receipts. Every receipt route goes through this, so nobody sees anyone else's. */
@@ -174,7 +177,8 @@ export function createApp(config: AppConfig) {
       return void res.status(404).json({ error: "Not found." });
     }
     res.setHeader("Cache-Control", "private, max-age=3600");
-    res.sendFile(join(config.uploadDir, file), (err) => {
+    // The demo's pictures live in their own folder, never among real uploads.
+    res.sendFile(join(currentUser(res).demo ? demoImageDir : config.uploadDir, file), (err) => {
       if (err && !res.headersSent) res.status(404).json({ error: "Not found." });
     });
   });

@@ -1,4 +1,4 @@
-import { rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
@@ -92,6 +92,27 @@ describe("demo account", () => {
     await admin.post("/api/auth/setup").send({ username: "jason", password: "correct horse" }).expect(201);
     expect((await admin.get("/api/receipts")).body).toEqual([]); // the demo's receipts aren't the admin's
     expect((await admin.get("/api/users")).body.map((u: { username: string }) => u.username)).toEqual(["jason"]);
+  });
+
+  it("gives the ten newest receipts pictures, kept apart from real uploads", async () => {
+    start(true);
+    const agent = request.agent(server.app);
+    await agent.post("/api/auth/demo").expect(200);
+    const all = (await agent.get("/api/receipts?limit=500")).body as { id: number; image_path: string | null }[];
+    const withPhotos = all.filter((r) => r.image_path);
+    expect(withPhotos).toHaveLength(10);
+    expect(withPhotos).toEqual(all.slice(0, 10)); // the newest ten, as the list shows them
+
+    const photo = await agent.get(`/uploads/${withPhotos[0].image_path}`).expect(200);
+    expect(photo.headers["content-type"]).toBe("image/jpeg");
+    expect(photo.body.length).toBeGreaterThan(5000);
+
+    expect(readdirSync(join(dir, "demo-images"))).toHaveLength(10);
+    expect(existsSync(join(dir, "up")) ? readdirSync(join(dir, "up")) : []).toEqual([]);
+
+    // Someone else can't open the demo's pictures.
+    const admin = as(server, addUser(server, "jason"));
+    await request(admin).get(`/uploads/${withPhotos[0].image_path}`).expect(404);
   });
 
   it("can't change anything", async () => {

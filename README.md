@@ -58,7 +58,7 @@ The first time you open the app it asks you to create an account. That first acc
 
 Everyone only sees their own receipts, photos, charts and Ask answers. Category corrections are remembered per person too. Change your password in **Settings → Your account**; doing so signs out your other browsers.
 
-**Try the demo** on the sign-in page opens a separate demo account with made-up receipts: 20–30 a month for the last six months, from a mix of stores, bills and the odd trip. Nothing in the demo can be changed, and it's rebuilt each day so the dates stay current. It doesn't count as an account: first-run setup still waits for the real admin, and the demo isn't listed in People.
+**Try the demo** on the sign-in page opens a separate demo account with made-up receipts: 20–30 a month for the last six months, from a mix of stores, bills and the odd trip. The ten newest have pictures of the receipt, drawn by the app and kept in `data/demo-images/`, never in `uploads/`. Nothing in the demo can be changed, and it's rebuilt each day so the dates stay current. It doesn't count as an account: first-run setup still waits for the real admin, and the demo isn't listed in People.
 
 The first start after updating to this version backs up the database to `data/receipts.db.before-users.bak` before adding accounts to it.
 
