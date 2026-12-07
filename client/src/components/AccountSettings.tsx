@@ -43,9 +43,9 @@ export function AccountCard() {
       </div>
       <dl className="kv">
         <dt>Username</dt><dd>{user.username}</dd>
-        <dt>Type</dt><dd><TypeBadge type={user.type} /></dd>
+        <dt>Type</dt><dd>{user.demo ? <span className="type-badge">Demo</span> : <TypeBadge type={user.type} />}</dd>
       </dl>
-      <form onSubmit={changePassword} style={{ marginTop: 18 }}>
+      {!user.demo && <form onSubmit={changePassword} style={{ marginTop: 18 }}>
         <div className="form-grid">
           <label className="field">
             <span className="field-label">Current password</span>
@@ -64,7 +64,7 @@ export function AccountCard() {
         <div className="form-row-actions">
           <button type="submit" className="btn" disabled={busy || !current || !next}>Change password</button>
         </div>
-      </form>
+      </form>}
     </section>
   );
 }

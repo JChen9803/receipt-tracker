@@ -1,0 +1,146 @@
+import { existsSync, readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import request from "supertest";
+import { afterEach, describe, expect, it } from "vitest";
+import { createApp } from "../server/app.ts";
+import { demoReceipts } from "../server/demo.ts";
+import { addUser, as, tempDir } from "./helpers.ts";
+
+describe("demo receipts", () => {
+  const today = new Date(2026, 11, 7); // Dec 7, 2026
+  const receipts = demoReceipts(today);
+  const byMonth = new Map<string, typeof receipts>();
+  for (const r of receipts) byMonth.set(r.date!.slice(0, 7), [...(byMonth.get(r.date!.slice(0, 7)) ?? []), r]);
+
+  it("covers six months back to today, with 20–30 receipts each month", () => {
+    expect([...byMonth.keys()]).toEqual(["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
+    for (const [, month] of byMonth) {
+      expect(month.length).toBeGreaterThanOrEqual(20);
+      expect(month.length).toBeLessThanOrEqual(30);
+    }
+    expect(receipts.every((r) => r.date! >= "2026-06-01" && r.date! <= "2026-12-07")).toBe(true);
+  });
+
+  it("has a realistic mix of stores, categories and prices", () => {
+    expect(new Set(receipts.map((r) => r.category)).size).toBeGreaterThanOrEqual(7);
+    expect(new Set(receipts.map((r) => r.merchant)).size).toBeGreaterThanOrEqual(20);
+    for (const r of receipts) {
+      expect(r.total).toBeGreaterThan(0);
+      expect(r.total).toBeLessThan(600);
+      const subtotal = r.items!.reduce((sum, i) => sum + i.price, 0);
+      expect(r.total!).toBeGreaterThanOrEqual(subtotal - 0.01); // items plus tax
+      expect(r.total!).toBeLessThanOrEqual(subtotal * 1.08 + 0.01);
+    }
+    // Monthly spending stays in a believable range for one person.
+    for (const [, month] of byMonth) {
+      const spent = month.reduce((sum, r) => sum + r.total!, 0);
+      expect(spent).toBeGreaterThan(400);
+      expect(spent).toBeLessThan(3000);
+    }
+  });
+
+  it("leaves the two newest for review and confirms the rest", () => {
+    expect(receipts.filter((r) => r.status === "needs_review")).toHaveLength(2);
+    expect(receipts.slice(-2).every((r) => r.status === "needs_review" && r.flags?.length)).toBe(true);
+  });
+
+  it("is the same all day and changes the next day", () => {
+    expect(demoReceipts(new Date(2026, 11, 7, 23, 0))).toEqual(receipts);
+    expect(demoReceipts(new Date(2026, 11, 8))).not.toEqual(receipts);
+  });
+
+  it("still fills the month on its first day", () => {
+    const first = demoReceipts(new Date(2027, 0, 1)).filter((r) => r.date!.startsWith("2027-01"));
+    expect(first.length).toBeGreaterThanOrEqual(20);
+    expect(first.every((r) => r.date === "2027-01-01")).toBe(true);
+  });
+});
+
+describe("demo account", () => {
+  let dir: string;
+  let server: ReturnType<typeof createApp>;
+  const start = (demo?: boolean) => {
+    dir = tempDir("receipt-demo-");
+    server = createApp({
+      dbPath: join(dir, "t.db"), uploadDir: join(dir, "up"), demo,
+      parser: { name: "fake", parse: async () => ({ merchant: "Mine", date: "2026-11-14", total: 5, currency: "USD", items: [], raw_text: "" }) },
+    });
+    return server;
+  };
+  afterEach(async () => {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("signs in to made-up receipts, once a day, without counting as a real account", async () => {
+    start(true);
+    const agent = request.agent(server.app);
+    expect((await agent.get("/api/auth/session")).body).toMatchObject({ needsSetup: true, demoAvailable: true });
+
+    const user = (await agent.post("/api/auth/demo").expect(200)).body;
+    expect(user).toMatchObject({ username: "demo", type: "user", demo: true });
+    const count = (await agent.get("/api/receipts/count").expect(200)).body.total;
+    expect(count).toBeGreaterThanOrEqual(7 * 20);
+
+    // Opening the demo again the same day doesn't add more.
+    await request.agent(server.app).post("/api/auth/demo").expect(200);
+    expect((await agent.get("/api/receipts/count")).body.total).toBe(count);
+
+    // First-run setup is still waiting for the real admin, and the demo isn't listed as a person.
+    expect((await request(server.app).get("/api/auth/session")).body.needsSetup).toBe(true);
+    const admin = request.agent(server.app);
+    await admin.post("/api/auth/setup").send({ username: "jason", password: "correct horse" }).expect(201);
+    expect((await admin.get("/api/receipts")).body).toEqual([]); // the demo's receipts aren't the admin's
+    expect((await admin.get("/api/users")).body.map((u: { username: string }) => u.username)).toEqual(["jason"]);
+  });
+
+  it("gives the ten newest receipts pictures, kept apart from real uploads", async () => {
+    start(true);
+    const agent = request.agent(server.app);
+    await agent.post("/api/auth/demo").expect(200);
+    const all = (await agent.get("/api/receipts?limit=500")).body as { id: number; image_path: string | null }[];
+    const withPhotos = all.filter((r) => r.image_path);
+    expect(withPhotos).toHaveLength(10);
+    expect(withPhotos).toEqual(all.slice(0, 10)); // the newest ten, as the list shows them
+
+    const photo = await agent.get(`/uploads/${withPhotos[0].image_path}`).expect(200);
+    expect(photo.headers["content-type"]).toBe("image/jpeg");
+    expect(photo.body.length).toBeGreaterThan(5000);
+
+    expect(readdirSync(join(dir, "demo-images"))).toHaveLength(10);
+    expect(existsSync(join(dir, "up")) ? readdirSync(join(dir, "up")) : []).toEqual([]);
+
+    // Someone else can't open the demo's pictures.
+    const admin = as(server, addUser(server, "jason"));
+    await request(admin).get(`/uploads/${withPhotos[0].image_path}`).expect(404);
+  });
+
+  it("can't change anything", async () => {
+    start(true);
+    const agent = request.agent(server.app);
+    await agent.post("/api/auth/demo").expect(200);
+    const [first] = (await agent.get("/api/receipts?limit=1")).body;
+
+    const res = await agent.post("/api/receipts").attach("receipt", Buffer.from("x"), "r.png").expect(403);
+    expect(res.body.error).toMatch(/demo/);
+    await agent.patch(`/api/receipts/${first.id}`).send({ merchant: "Changed", total: "1" }).expect(403);
+    await agent.delete(`/api/receipts/${first.id}`).expect(403);
+    await agent.post("/api/auth/password").send({ current: "x", next: "new password" }).expect(403);
+    expect((await agent.get(`/api/receipts/${first.id}`)).body.merchant).toBe(first.merchant);
+  });
+
+  it("has no password, and its name can't be taken", async () => {
+    start(true);
+    await request(server.app).post("/api/auth/demo").expect(200);
+    await request(server.app).post("/api/auth/login").send({ username: "demo", password: "!" }).expect(401);
+    await request(server.app).post("/api/auth/setup").send({ username: "Demo", password: "long enough" }).expect(400);
+    const admin = as(server, addUser(server, "jason"));
+    await request(admin).post("/api/users").send({ username: "demo", password: "long enough", type: "user" }).expect(400);
+  });
+
+  it("can be turned off", async () => {
+    start(false);
+    expect((await request(server.app).get("/api/auth/session")).body.demoAvailable).toBe(false);
+    await request(server.app).post("/api/auth/demo").expect(404);
+  });
+});

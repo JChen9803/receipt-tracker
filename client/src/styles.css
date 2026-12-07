@@ -112,6 +112,10 @@ input, select, button, textarea { font: inherit; color: inherit; }
 
 /* ---------- charts ---------- */
 .bars { display: flex; align-items: flex-end; gap: 8px; height: 140px; }
+/* In a card that's taller than it needs (its neighbour in the row is longer), the bars grow to fill it. */
+.fill-card { display: flex; flex-direction: column; }
+.fill-card .monthly-chart { flex: 1; display: flex; flex-direction: column; }
+.fill-card .bars { flex: 1; height: auto; min-height: 140px; }
 .bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
 .bar { width: 100%; max-width: 56px; border-radius: 6px; background: var(--accent-bg); min-height: 3px; }
 .bar.current { background: var(--accent); }
@@ -379,3 +383,14 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .user-list li:last-child { border-bottom: 0; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
 .form-row-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+
+/* ---------- demo ---------- */
+.auth-or { display: flex; align-items: center; gap: 12px; color: var(--text-3); font-size: 12px; margin: -2px 0; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.auth-demo { gap: 8px; }
+.auth-demo svg { color: var(--accent); }
+.demo-banner { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 10px 12px 10px 14px; border-radius: var(--radius-lg);
+  background: var(--accent-bg); color: var(--text); font-size: 13px; }
+.demo-banner > svg { flex: none; color: var(--accent); }
+.demo-banner > span { flex: 1; }
+.demo-banner .btn { height: 30px; background: var(--surface); }

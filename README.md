@@ -48,6 +48,7 @@ Receipts live only in the two volumes, never in the image. To run it on a home s
 | `OLLAMA_TIMEOUT_MS` | `180000` | How long to wait for one receipt. The first one after Ollama starts also loads the model |
 | `DATA_DIR` | `data` | Folder for the database. Handy for trying a change on a copy |
 | `UPLOAD_DIR` | `uploads` | Folder for the receipt photos |
+| `DEMO` | on | `off` hides the sign-in page's **Try the demo** button |
 
 Check that Ollama uses your GPU with `ollama ps` (the PROCESSOR column should say GPU). On CPU a receipt takes about a minute instead of a couple of seconds.
 
@@ -56,6 +57,8 @@ Check that Ollama uses your GPU with `ollama ps` (the PROCESSOR column should sa
 The first time you open the app it asks you to create an account. That first account is the **admin**, and it keeps any receipts that were already in the app. The admin adds other people in **Settings → People**, as a normal **user** or another admin.
 
 Everyone only sees their own receipts, photos, charts and Ask answers. Category corrections are remembered per person too. Change your password in **Settings → Your account**; doing so signs out your other browsers.
+
+**Try the demo** on the sign-in page opens a separate demo account with made-up receipts: 20–30 a month for the last six months, from a mix of stores, bills and the odd trip. The ten newest have pictures of the receipt, drawn by the app and kept in `data/demo-images/`, never in `uploads/`. Nothing in the demo can be changed, and it's rebuilt each day so the dates stay current. It doesn't count as an account: first-run setup still waits for the real admin, and the demo isn't listed in People.
 
 The first start after updating to this version backs up the database to `data/receipts.db.before-users.bak` before adding accounts to it.
 

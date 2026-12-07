@@ -29,22 +29,25 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [clear]);
 
   useEffect(() => {
-    api.session().then(setState).catch(() => setState({ user: null, needsSetup: false }));
+    api.session().then(setState).catch(() => setState({ user: null, needsSetup: false, demoAvailable: false }));
     whenSignedOut(() => {
       forgetTab();
-      setState((s) => (s?.user ? { user: null, needsSetup: false } : s));
+      setState((s) => (s?.user ? { ...s, user: null } : s));
     });
   }, [forgetTab]);
 
   const signOut = useCallback(async () => {
     await api.logout().catch(() => {});
     forgetTab();
-    setState({ user: null, needsSetup: false });
+    setState((s) => ({ user: null, needsSetup: false, demoAvailable: s?.demoAvailable ?? false }));
   }, [forgetTab]);
 
   if (!state) return <div className="auth-loading" aria-busy="true" />;
   if (!state.user) {
-    return <LoginPage setup={state.needsSetup} onSignedIn={(user) => setState({ user, needsSetup: false })} />;
+    return (
+      <LoginPage setup={state.needsSetup} demo={state.demoAvailable && !state.needsSetup}
+        onSignedIn={(user) => setState((s) => ({ user, needsSetup: false, demoAvailable: s?.demoAvailable ?? false }))} />
+    );
   }
   // Keyed by user, so nothing from one person's session (loaded pages, counts) carries over to the next.
   return (

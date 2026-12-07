@@ -119,7 +119,7 @@ export default function Dashboard() {
           </section>
 
           <div className="grid-2">
-            <section className="card">
+            <section className="card fill-card">
               <div className="card-head"><h2>Monthly spending</h2><span className="faint">Last 6 months</span></div>
               {data && <MonthlyBars rows={data.trend} highlight={month} />}
             </section>
