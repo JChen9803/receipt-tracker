@@ -68,26 +68,72 @@ function useSlide(ref: RefObject<HTMLElement | null>, key: string) {
 }
 
 /**
- * Ranked horizontal bars, e.g. spending by category or merchant. Keyed by rank, not name: when the order changes
- * between months each bar eases to its new width (a moved element would replay its grow-in instead).
+ * Ranked horizontal bars, e.g. spending by category or merchant. Keyed by name, so when the ranking changes (another
+ * month, another range) each row slides up or down to its new place while its bar eases to the new width (see useReorder).
  */
 export function RankedBars({ rows, limit, colored = true }: { rows: SummaryRow[]; limit?: number; colored?: boolean }) {
+  const shown = rows.slice(0, limit);
+  const list = useRef<HTMLDivElement>(null);
+  useReorder(list, shown.map((r) => `${r.label}:${r.total}`).join());
   if (!rows.length) return <p className="empty">Nothing to show yet.</p>;
   const total = rows.reduce((sum, r) => sum + r.total, 0) || 1;
   return (
-    <div className="hbars">
-      {rows.slice(0, limit).map((r, i) => {
+    <div ref={list} className="hbars">
+      {shown.map((r, i) => {
         const color = colored ? categoryColor(r.label) : "var(--accent)";
         return (
-          <div key={i}>
+          <div key={r.label} data-rank={r.label}>
             <div className="hbar-top">
               <span>{colored && <CategoryTile category={r.label} size={22} />}<span className="row-title">{r.label || "Unknown"}</span></span>
               <span className="num muted">{money(r.total)}</span>
             </div>
-            <div className="hbar-track"><div className="hbar-fill" style={{ width: `${(r.total / total) * 100}%`, background: color, animationDelay: `${i * 50}ms`, transitionDelay: `${i * 40}ms` }} /></div>
+            <div className="hbar-track"><div className="hbar-fill" style={{ width: `${(r.total / total) * 100}%`, background: color, animationDelay: `${i * 50}ms` }} /></div>
           </div>
         );
       })}
     </div>
   );
+}
+
+/**
+ * Animates a ranked list after its rows change ("FLIP"): each row that was already there starts from its old place and
+ * bar width and glides to the new ones. React moves a re-ranked row in the DOM, which cancels CSS transitions and
+ * replays its grow-in, so this drives both the slide and the width itself. New rows grow in with the CSS animation.
+ */
+function useReorder(ref: RefObject<HTMLElement | null>, key: string) {
+  const last = useRef(new Map<string, { top: number; width: number }>());
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const items = [...root.querySelectorAll<HTMLElement>("[data-rank]")];
+    const fillOf = (el: HTMLElement) => el.querySelector<HTMLElement>(".hbar-fill")!;
+    // offsetTop and offsetWidth are layout values, so a slide that is still running doesn't skew them.
+    const now = new Map(items.map((el) => [el.dataset.rank!, { top: el.offsetTop, width: fillOf(el).offsetWidth }]));
+    const before = last.current;
+    last.current = now;
+    if (!before.size || prefersReducedMotion()) return;
+
+    const moving: { el: HTMLElement; fill: HTMLElement; width: string; delay: number }[] = [];
+    items.forEach((el, i) => {
+      const was = before.get(el.dataset.rank!);
+      if (!was) return;
+      const is = now.get(el.dataset.rank!)!;
+      const fill = fillOf(el);
+      fill.style.animation = "none"; // it's been here all along: no grow-in
+      if (was.top === is.top && was.width === is.width) return;
+      el.style.transition = "none";
+      el.style.transform = `translateY(${was.top - is.top}px)`;
+      const width = fill.style.width; // the new width React just set
+      fill.style.transition = "none";
+      fill.style.width = `${was.width}px`;
+      moving.push({ el, fill, width, delay: i * 40 });
+    });
+    void root.offsetWidth; // apply the old positions and widths before transitioning away from them
+    for (const { el, fill, width, delay } of moving) {
+      el.style.transition = "transform 0.5s var(--ease-out)";
+      el.style.transform = "";
+      fill.style.transition = `width 0.6s var(--ease-out) ${delay}ms`;
+      fill.style.width = width;
+    }
+  }, [ref, key]);
 }

@@ -134,12 +134,12 @@ input, select, button, textarea { font: inherit; color: inherit; }
 .bar-labels { display: flex; gap: 8px; margin-top: 6px; }
 .bar-labels span { flex: 1; text-align: center; font-size: 11px; color: var(--text-3); min-width: 0; transition: color 0.3s; }
 .bar-labels span.current { color: var(--text); font-weight: 500; }
-.hbars { display: grid; gap: 10px; }
+.hbars { display: grid; gap: 10px; position: relative; } /* relative: rows measure their offsetTop from here */
 .hbar-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 4px; }
 .hbar-top span:first-child { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .hbar-track { height: 6px; border-radius: 99px; background: var(--fill); overflow: hidden; }
 .hbar-fill { height: 100%; border-radius: 99px; transform-origin: left;
-             transition: width 0.6s var(--ease-out); animation: grow-right 0.6s var(--ease-out) backwards; }
+             animation: grow-right 0.6s var(--ease-out) backwards; } /* width changes are animated in Charts.tsx */
 .empty { color: var(--text-3); font-size: 13px; padding: 20px 0; text-align: center; }
 
 /* ---------- receipt rows ---------- */
