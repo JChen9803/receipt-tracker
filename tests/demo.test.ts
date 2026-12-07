@@ -1,9 +1,9 @@
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../server/app.ts";
-import { demoReceipts } from "../server/demo.ts";
+import { DEMO_PICTURE_DIR, demoReceipts, PICTURED, pictureFile } from "../server/demo.ts";
 import { addUser, as, tempDir } from "./helpers.ts";
 
 describe("demo receipts", () => {
@@ -37,6 +37,18 @@ describe("demo receipts", () => {
       expect(spent).toBeGreaterThan(400);
       expect(spent).toBeLessThan(3000);
     }
+  });
+
+  it("puts the pictured receipts on the ten newest store visits, with their saved pictures", () => {
+    const pictured = receipts.filter((r) => r.image_path);
+    expect(pictured.map((r) => r.image_path)).toEqual(PICTURED.map((_, i) => pictureFile(i + 1)));
+    expect(pictured.map((r) => r.merchant)).toEqual(PICTURED.map((p) => p.store));
+    // Nothing newer than the oldest of them is a store visit without a picture; only bills and trips.
+    const after = receipts.slice(receipts.indexOf(pictured[0]));
+    const billsAndTrips = new Set(["Spectrum", "Duke Energy", "Netflix", "City Water Services", "Spotify", "Delta Air Lines", "Marriott"]);
+    expect(after.every((r) => r.image_path || billsAndTrips.has(r.merchant!))).toBe(true);
+    // Every picture is saved with the app.
+    expect(readdirSync(DEMO_PICTURE_DIR).sort()).toEqual(PICTURED.map((_, i) => pictureFile(i + 1)).sort());
   });
 
   it("leaves the two newest for review and confirms the rest", () => {
@@ -94,20 +106,20 @@ describe("demo account", () => {
     expect((await admin.get("/api/users")).body.map((u: { username: string }) => u.username)).toEqual(["jason"]);
   });
 
-  it("gives the ten newest receipts pictures, kept apart from real uploads", async () => {
+  it("shows the saved pictures, kept apart from real uploads", async () => {
     start(true);
     const agent = request.agent(server.app);
     await agent.post("/api/auth/demo").expect(200);
     const all = (await agent.get("/api/receipts?limit=500")).body as { id: number; image_path: string | null }[];
     const withPhotos = all.filter((r) => r.image_path);
     expect(withPhotos).toHaveLength(10);
-    expect(withPhotos).toEqual(all.slice(0, 10)); // the newest ten, as the list shows them
 
     const photo = await agent.get(`/uploads/${withPhotos[0].image_path}`).expect(200);
     expect(photo.headers["content-type"]).toBe("image/jpeg");
-    expect(photo.body.length).toBeGreaterThan(5000);
+    expect(photo.body).toEqual(readFileSync(join(DEMO_PICTURE_DIR, withPhotos[0].image_path!)));
 
-    expect(readdirSync(join(dir, "demo-images"))).toHaveLength(10);
+    // Nothing is written anywhere: not next to the database, not in uploads.
+    expect(readdirSync(dir).sort()).toEqual(existsSync(join(dir, "up")) ? ["t.db", "up"] : ["t.db"]);
     expect(existsSync(join(dir, "up")) ? readdirSync(join(dir, "up")) : []).toEqual([]);
 
     // Someone else can't open the demo's pictures.
@@ -142,5 +154,54 @@ describe("demo account", () => {
     start(false);
     expect((await request(server.app).get("/api/auth/session")).body.demoAvailable).toBe(false);
     await request(server.app).post("/api/auth/demo").expect(404);
+  });
+});
+
+describe("demo-only copy", () => {
+  let dir: string;
+  let server: ReturnType<typeof createApp>;
+  afterEach(async () => {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const start = () => {
+    dir = tempDir("receipt-demo-only-");
+    server = createApp({
+      dbPath: join(dir, "t.db"), uploadDir: join(dir, "up"), demo: false, demoOnly: true,
+      assistantChat: async () => { throw new Error("Ask shouldn't reach the model"); },
+    });
+    return server;
+  };
+
+  it("opens the demo with no sign-in page, and can't be set up or signed in to", async () => {
+    start();
+    expect((await request(server.app).get("/api/auth/session")).body)
+      .toEqual({ user: null, needsSetup: false, demoAvailable: true, demoOnly: true });
+
+    const blocked = await request(server.app).post("/api/auth/setup").send({ username: "someone", password: "long enough" }).expect(404);
+    expect(blocked.body.error).toMatch(/demo/);
+    await request(server.app).post("/api/auth/login").send({ username: "someone", password: "long enough" }).expect(404);
+    expect(server.db.userCount()).toBe(0);
+
+    const agent = request.agent(server.app);
+    expect((await agent.post("/api/auth/demo").expect(200)).body.demo).toBe(true);
+    expect((await agent.get("/api/receipts/count")).body.total).toBeGreaterThanOrEqual(7 * 20);
+    await agent.get("/api/users").expect(404);
+    await agent.post("/api/receipts").attach("receipt", Buffer.from("x"), "r.png").expect(403);
+  });
+
+  it("turns Ask off and says so in the status", async () => {
+    start();
+    const agent = request.agent(server.app);
+    await agent.post("/api/auth/demo").expect(200);
+    expect((await agent.post("/api/ask").send({ question: "How much on coffee?" }).expect(404)).body.error).toMatch(/demo/);
+    expect((await agent.get("/api/status")).body).toMatchObject({ parser: "demo", label: "Demo" });
+  });
+
+  it("lets nobody but the demo in, even with an old session from a real account", async () => {
+    start();
+    const cookie = addUser(server, "jason", "admin");
+    await request(as(server, cookie)).get("/api/receipts").expect(401);
+    expect((await request(server.app).get("/api/auth/session").set("Cookie", cookie)).body.user).toBeNull();
   });
 });

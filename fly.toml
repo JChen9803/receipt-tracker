@@ -1,0 +1,32 @@
+# The public demo on Fly.io: the demo-only image, which has no accounts and opens straight into made-up receipts.
+# Setup and updates: deploy/FLY.md. Change `app` to the name you picked with `fly apps create`.
+app = "receipt-tracker-demo"
+primary_region = "iad"
+
+[build]
+  image = "ghcr.io/jchen9803/receipt-tracker:demo"
+
+[env]
+  # Already on in the :demo image; set here too so this copy can never offer sign-in or setup.
+  DEMO_ONLY = "on"
+
+[http_service]
+  internal_port = 5000
+  force_https = true
+  # Sleeps when nobody's visiting, and wakes in about a second when someone does.
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "30s"
+    method = "GET"
+    path = "/api/auth/session"
+    timeout = "5s"
+
+[[vm]]
+  # 512 MB leaves room for sharp and the server; 256 MB is tight.
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1

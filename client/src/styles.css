@@ -325,7 +325,7 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 }
 
 /* ---------- sign-in page ---------- */
-.auth-loading { min-height: 100vh; background: var(--bg); }
+.auth-loading { min-height: 100vh; background: var(--bg); display: grid; place-items: center; }
 .auth-page { min-height: 100vh; display: grid; grid-template-columns: minmax(340px, 5fr) 6fr; background: var(--bg); }
 .auth-brand { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 40px; padding: 40px 48px;
   background: var(--surface); border-right: 1px solid var(--line); }

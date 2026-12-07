@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { unlink, writeFile } from "node:fs/promises";
-import { basename, dirname, extname, join } from "node:path";
+import { basename, extname, join } from "node:path";
 import express, { type ErrorRequestHandler, type Request, type Response } from "express";
 import multer from "multer";
 import { isCategory, type ParserStatus, type ReceiptQuery, type ReceiptUpdate, type UploadResult } from "../shared/types.ts";
@@ -10,6 +10,7 @@ import { Assistant, AssistantUnavailableError, type ChatFn, MAX_QUESTION_LENGTH 
 import { authRoutes, blockDemo, currentUser, requireUser } from "./auth.ts";
 import { categorize, rememberCorrection } from "./categorize.ts";
 import { isSummaryGroup, ReceiptDb, type UserReceipts } from "./db.ts";
+import { DEMO_PICTURE_DIR } from "./demo.ts";
 import { getParser, type ParsedReceipt, type ReceiptParser } from "./parsers/index.ts";
 import { chatJson, ollamaConfig } from "./parsers/ollama.ts";
 import { isValidDate, parseMoney } from "./validate.ts";
@@ -25,9 +26,11 @@ export interface AppConfig {
   assistantChat?: ChatFn;
   /** Offer the demo account on the sign-in page. Defaults to on unless DEMO=off. */
   demo?: boolean;
-  /** Where the demo's made-up receipt pictures go. Defaults to demo-images/ next to the database, apart from real uploads. */
-  demoImageDir?: string;
+  /** A public demo copy: visitors go straight into the demo; no accounts, no sign-in, no Ask. Defaults to DEMO_ONLY=on. */
+  demoOnly?: boolean;
 }
+
+const isOn = (value: string | undefined) => ["on", "true", "1", "yes"].includes(value?.trim().toLowerCase() ?? "");
 
 export function createApp(config: AppConfig) {
   mkdirSync(config.uploadDir, { recursive: true });
@@ -43,9 +46,9 @@ export function createApp(config: AppConfig) {
 
   // ---------- sign-in ----------
   // /api/auth/* is open; everything else under /api, and the receipt photos, needs a signed-in user.
-  const demoImageDir = config.demoImageDir ?? join(dirname(config.dbPath), "demo-images");
-  authRoutes(app, db, { demo: config.demo ?? process.env.DEMO?.toLowerCase() !== "off", demoImageDir });
-  const signedIn = requireUser(db);
+  const demoOnly = config.demoOnly ?? isOn(process.env.DEMO_ONLY);
+  authRoutes(app, db, { demo: config.demo ?? process.env.DEMO?.toLowerCase() !== "off", demoOnly });
+  const signedIn = requireUser(db, demoOnly);
   app.use("/api", signedIn);
   /** The signed-in user's receipts. Every receipt route goes through this, so nobody sees anyone else's. */
   const mine = (res: Response): UserReceipts => db.forUser(currentUser(res).id);
@@ -66,6 +69,11 @@ export function createApp(config: AppConfig) {
   });
 
   app.get("/api/status", async (_req, res) => {
+    if (demoOnly) {
+      const demo: ParserStatus = { parser: "demo", state: "ready", label: "Demo",
+        detail: "This is a demo with made-up receipts, so reading new receipts and Ask are turned off." };
+      return void res.json(demo);
+    }
     const status: ParserStatus = (await parser.status?.().catch(() => undefined)) ??
       { parser: parser.name, state: "ready", label: "Ready", detail: `Receipts are read by the ${parser.name} parser.` };
     res.json(status);
@@ -146,6 +154,7 @@ export function createApp(config: AppConfig) {
 
   // ---------- assistant ----------
   app.post("/api/ask", async (req, res) => {
+    if (demoOnly) return void res.status(404).json({ error: "Ask isn't available in this demo." });
     const question = typeof req.body?.question === "string" ? req.body.question.trim() : "";
     if (!question) return void res.status(400).json({ error: "Type a question first." });
     if (question.length > MAX_QUESTION_LENGTH) {
@@ -177,8 +186,8 @@ export function createApp(config: AppConfig) {
       return void res.status(404).json({ error: "Not found." });
     }
     res.setHeader("Cache-Control", "private, max-age=3600");
-    // The demo's pictures live in their own folder, never among real uploads.
-    res.sendFile(join(currentUser(res).demo ? demoImageDir : config.uploadDir, file), (err) => {
+    // The demo's pictures are saved with the app, never among real uploads.
+    res.sendFile(join(currentUser(res).demo ? DEMO_PICTURE_DIR : config.uploadDir, file), (err) => {
       if (err && !res.headersSent) res.status(404).json({ error: "Not found." });
     });
   });

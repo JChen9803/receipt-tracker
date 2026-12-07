@@ -115,6 +115,8 @@ export interface AuthState {
   needsSetup: boolean;
   /** Whether the sign-in page offers the demo (DEMO=off hides it). */
   demoAvailable: boolean;
+  /** A demo-only copy (DEMO_ONLY=on): no accounts, no sign-in page, no Ask; visitors go straight into the demo. */
+  demoOnly: boolean;
 }
 
 /** Body for login, setup and adding a user. */

@@ -1,14 +1,16 @@
 /** The demo account: made-up receipts so someone can look around without uploading anything.
  * Receipts cover the last six months plus this month, 20–30 a month, and are rebuilt each day so they stay current.
- * The newest ten get pictures, kept in their own folder, never in uploads/. */
-import { mkdir, readdir, unlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+ * The ten newest store visits are the PICTURED receipts, whose pictures are saved JPEGs in server/demo-pictures/
+ * (made by `npm run demo:pictures`), never in uploads/. The pictures print the time but no date, so they fit any day. */
+import { fileURLToPath } from "node:url";
 import type { Category, LineItem, ReviewField } from "../shared/types.ts";
 import type { NewReceipt, UserReceipts } from "./db.ts";
-import { renderReceiptImage } from "./demoImages.ts";
 
-/** How many of the newest demo receipts have a picture. */
-export const DEMO_PHOTOS = 10;
+/** Where the demo's saved receipt pictures are. */
+export const DEMO_PICTURE_DIR = fileURLToPath(new URL("./demo-pictures/", import.meta.url));
+
+/** The file name of the n-th pictured receipt (from 1). */
+export const pictureFile = (n: number) => `demo-${n}.jpg`;
 
 type Item = [name: string, min: number, max: number];
 
@@ -156,6 +158,35 @@ const TRIP: { name: string; item: Item }[] = [
   { name: "Marriott", item: ["2 nights", 238, 412] },
 ];
 
+/** The receipts that have pictures, oldest first. Fixed, so their saved pictures always match; each day they become
+ * the ten newest store visits, keeping that day's dates. Changing one means running `npm run demo:pictures` again. */
+export const PICTURED: { store: string; items: LineItem[]; time: string }[] = [
+  { store: "Panera Bread", time: "12:18", items: [{ name: "You Pick Two", price: 11.49 }, { name: "Iced tea", price: 3.29 }] },
+  { store: "Shell", time: "07:52", items: [{ name: "Regular unleaded", price: 46.12 }] },
+  { store: "Target", time: "18:41", items: [{ name: "Paper towels", price: 12.99 }, { name: "Dish soap", price: 3.49 }, { name: "Socks 6 pk", price: 12.00 }, { name: "Candle", price: 8.00 }] },
+  { store: "Chipotle", time: "19:06", items: [{ name: "Chicken burrito bowl", price: 11.25 }, { name: "Chips & guacamole", price: 5.15 }] },
+  { store: "CVS Pharmacy", time: "16:23", items: [{ name: "Vitamin D", price: 11.49 }, { name: "Toothpaste", price: 4.79 }] },
+  { store: "Trader Joe's", time: "17:35", items: [
+    { name: "Bananas", price: 1.29 }, { name: "Greek yogurt", price: 4.99 }, { name: "Sourdough bread", price: 4.49 },
+    { name: "Avocados", price: 3.99 }, { name: "Pasta", price: 1.99 }, { name: "Marinara sauce", price: 3.49 }, { name: "Hummus", price: 3.99 },
+  ] },
+  { store: "The Home Depot", time: "10:14", items: [{ name: "LED bulbs 4 pk", price: 11.97 }, { name: "Potting soil", price: 8.98 }, { name: "Screws", price: 6.48 }] },
+  { store: "AMC Theatres", time: "20:47", items: [{ name: "Adult ticket", price: 15.49 }, { name: "Adult ticket", price: 15.49 }, { name: "Large popcorn", price: 10.29 }] },
+  { store: "Harris Teeter", time: "11:02", items: [
+    { name: "Whole milk 1 gal", price: 4.19 }, { name: "Large eggs 12 ct", price: 3.79 }, { name: "Chicken breast", price: 10.84 },
+    { name: "Baby spinach", price: 3.49 }, { name: "Strawberries", price: 4.99 }, { name: "Cheddar cheese", price: 4.79 },
+    { name: "Coffee beans", price: 11.99 }, { name: "Sparkling water 12 pk", price: 5.99 },
+  ] },
+  { store: "Starbucks", time: "08:16", items: [{ name: "Caffe latte", price: 5.65 }, { name: "Butter croissant", price: 3.95 }] },
+];
+
+/** A pictured receipt as it's saved, on the given date. */
+export function picturedReceipt(n: number, date: string): NewReceipt {
+  const p = PICTURED[n - 1];
+  const store = STORES.find((s) => s.name === p.store)!;
+  return { ...receipt(store.name, store.category, date, p.items, store.tax), image_path: pictureFile(n) };
+}
+
 /** A small seeded random generator (mulberry32), so the same day always gives the same receipts. */
 function seeded(seed: string): () => number {
   let a = 0;
@@ -196,6 +227,7 @@ export function demoReceipts(today: Date): NewReceipt[] {
   };
 
   const out: NewReceipt[] = [];
+  const visits = new Set<NewReceipt>(); // store visits, as opposed to bills and trips
   for (let back = 6; back >= 0; back--) {
     const first = new Date(today.getFullYear(), today.getMonth() - back, 1);
     const [y, m] = [first.getFullYear(), first.getMonth()];
@@ -221,10 +253,16 @@ export function demoReceipts(today: Date): NewReceipt[] {
         const [name, min, max] = store.catalog[int(0, store.catalog.length - 1)];
         picks.set(name, { name, price: cents(between(min, max)) });
       }
-      month.push(receipt(store.name, store.category, iso(y, m, int(1, lastDay)), [...picks.values()], store.tax));
+      const r = receipt(store.name, store.category, iso(y, m, int(1, lastDay)), [...picks.values()], store.tax);
+      visits.add(r);
+      month.push(r);
     }
     out.push(...month.sort((a, b) => a.date!.localeCompare(b.date!)));
   }
+
+  // The ten newest store visits become the pictured receipts, on their dates. Bills and trips have no paper receipt.
+  const newest = out.map((r, i) => [r, i] as const).filter(([r]) => visits.has(r)).slice(-PICTURED.length);
+  for (const [n, [r, i]] of newest.entries()) out[i] = picturedReceipt(n + 1, r.date!);
 
   // The newest two wait for review, so the review flow has something to show.
   const flags: ReviewField[][] = [["total"], ["date", "category"]];
@@ -232,20 +270,10 @@ export function demoReceipts(today: Date): NewReceipt[] {
   return out;
 }
 
-/** Fills the demo account with fresh receipts and pictures in `imageDir`, unless it already got today's set. */
-export async function refreshDemo(receipts: UserReceipts, imageDir: string, today = new Date()): Promise<void> {
+/** Fills the demo account with fresh receipts, unless it already has today's set. */
+export function refreshDemo(receipts: UserReceipts, today = new Date()): void {
   const day = iso(today.getFullYear(), today.getMonth(), today.getDate());
-  if (receipts.demoSeededOn() === day) return;
-  const all = demoReceipts(today);
-  const newest = all.slice(-DEMO_PHOTOS);
-
-  await mkdir(imageDir, { recursive: true });
-  for (const old of await readdir(imageDir)) {
-    if (/^demo-.*.jpg$/.test(old)) await unlink(join(imageDir, old)).catch(() => {});
-  }
-  for (const [i, r] of newest.entries()) {
-    r.image_path = `demo-${day}-${i + 1}.jpg`;
-    await writeFile(join(imageDir, r.image_path), await renderReceiptImage(r));
-  }
-  receipts.replaceAll(all, day);
+  // A set from before the pictures were saved files (different names) is replaced too.
+  if (receipts.demoSeededOn() === day && receipts.ownsImage(pictureFile(PICTURED.length))) return;
+  receipts.replaceAll(demoReceipts(today), day);
 }

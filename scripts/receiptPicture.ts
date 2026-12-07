@@ -1,7 +1,8 @@
 /** Pictures of the demo's receipts: a thermal-paper receipt drawn as SVG and rendered to JPEG,
- * slightly turned on a grey background so it looks photographed. Everything on them is made up. */
+ * slightly turned on a grey background so it looks photographed. Everything on them is made up.
+ * Used by demo-pictures.ts; the app itself only serves the saved files. */
 import sharp from "sharp";
-import type { NewReceipt } from "./db.ts";
+import type { NewReceipt } from "../server/db.ts";
 
 const WIDTH = 34; // characters per line
 const CHAR = 9.6; // px per character at 16px DejaVu Sans Mono
@@ -27,20 +28,19 @@ const row = (left: string, right: string) => {
 };
 const center = (s: string) => " ".repeat(Math.max(0, Math.floor((WIDTH - s.length) / 2))) + s;
 
-/** The lines printed on the receipt. Address, time, card and numbers are invented from the receipt itself. */
-function receiptLines(r: NewReceipt): { text: string; bold?: boolean; big?: boolean }[] {
-  const h = hash(`${r.merchant}${r.date}${r.total}`);
+/** The lines printed on the receipt. Address, card and numbers are invented from the receipt itself.
+ * There's no date, because the demo moves these receipts to recent days; only the time is printed. */
+function receiptLines(r: NewReceipt, time: string): { text: string; bold?: boolean; big?: boolean }[] {
+  const h = hash(`${r.merchant}${r.total}`);
   const subtotal = (r.items ?? []).reduce((sum, i) => sum + i.price, 0);
   const tax = Math.max(0, (r.total ?? 0) - subtotal);
-  const [y, m, d] = (r.date ?? "2026-01-01").split("-");
-  const time = `${String(8 + (h % 13)).padStart(2, "0")}:${String((h >>> 4) % 60).padStart(2, "0")}`;
   const dashes = "-".repeat(WIDTH);
   return [
     { text: center((r.merchant ?? "Store").toUpperCase()), bold: true, big: true },
     { text: center(`${100 + (h % 8900)} ${STREETS[h % STREETS.length]}`) },
     { text: center(`Springfield · (555) 01${String(h % 100).padStart(2, "0")}`) },
     { text: "" },
-    { text: row(`${m}/${d}/${y} ${time}`, `#${String(h % 100000).padStart(5, "0")}`) },
+    { text: row(`TIME ${time}`, `#${String(h % 100000).padStart(5, "0")}`) },
     { text: dashes },
     ...(r.items ?? []).map((i) => ({ text: row(i.name, money(i.price)) })),
     { text: dashes },
@@ -56,9 +56,9 @@ function receiptLines(r: NewReceipt): { text: string; bold?: boolean; big?: bool
 }
 
 /** A receipt photo as JPEG. */
-export async function renderReceiptImage(r: NewReceipt): Promise<Buffer> {
-  const lines = receiptLines(r);
-  const h = hash(`${r.merchant}${r.date}`);
+export async function renderReceiptImage(r: NewReceipt, time: string): Promise<Buffer> {
+  const lines = receiptLines(r, time);
+  const h = hash(`${r.merchant}${time}`);
   const paperH = 40 + lines.length * LINE + 70; // text, then a barcode and the torn edge
   const W = PAPER_W + 120;
   const H = paperH + 120;
