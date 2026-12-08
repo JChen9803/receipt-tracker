@@ -3,7 +3,8 @@ import type { Receipt } from "../../../shared/types.ts";
 import { CategoryTile, categoryColor } from "../categories.tsx";
 import { money, relativeDay } from "../format.ts";
 
-export function ReceiptRows({ receipts }: { receipts: Receipt[] }) {
+/** showDate=false is for lists that already sit under a day heading. */
+export function ReceiptRows({ receipts, showDate = true }: { receipts: Receipt[]; showDate?: boolean }) {
   return (
     <div className="rows">
       {receipts.map((r) => (
@@ -12,8 +13,8 @@ export function ReceiptRows({ receipts }: { receipts: Receipt[] }) {
           <span style={{ minWidth: 0 }}>
             <span className="row-title" style={{ display: "block" }}>{r.merchant ?? "Unknown merchant"}</span>
             <span className="row-sub">
-              {relativeDay(r.date)}
-              <span className="phone-only"> · {r.category}</span>
+              {showDate && relativeDay(r.date)}
+              <span className="phone-only">{showDate && " · "}{r.category}</span>
               {r.status === "needs_review" && <span className="review-pill">Review</span>}
             </span>
           </span>

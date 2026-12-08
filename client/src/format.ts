@@ -86,3 +86,16 @@ export function monthlySeries(first: string, count: number, totals: SummaryRow[]
     return { label: m, short: monthName(m, "short"), total: row?.total ?? 0, parts: row?.parts ?? [] };
   });
 }
+
+/** Day divider labels: "Today", "Yesterday", "Sat, Dec 5", or "Sat, Dec 5, 2025" for other years. */
+export function dayHeading(iso: string | null): string {
+  if (!iso) return "No date";
+  const day = localDay(iso);
+  const today = localDay(todayIso());
+  const diff = Math.round((today.getTime() - day.getTime()) / 86_400_000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  return day.toLocaleDateString("en-US", {
+    weekday: "short", month: "short", day: "numeric", ...(day.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}),
+  });
+}
