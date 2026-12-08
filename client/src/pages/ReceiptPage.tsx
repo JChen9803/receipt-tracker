@@ -8,6 +8,7 @@ import { categoryColor, categoryIcon } from "../categories.tsx";
 import { CategoryField, DateField } from "../components/Pickers.tsx";
 import { useFlash } from "../flash.tsx";
 import { fullDate, money } from "../format.ts";
+import { MerchantHistory } from "../components/MerchantHistory.tsx";
 import { PrivateImage } from "../components/PrivateImage.tsx";
 import NotFound from "./NotFound.tsx";
 
@@ -205,6 +206,8 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
           </div>
         </div>
       </section>
+
+      <MerchantHistory receipt={r} />
     </>
   );
 }
