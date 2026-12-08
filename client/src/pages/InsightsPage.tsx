@@ -6,15 +6,29 @@ import { useApp } from "../appState.tsx";
 import { BillsToggle, useIncludeBills } from "../bills.tsx";
 import { CategoryTile, categoryColor } from "../categories.tsx";
 import { type MonthBar, MonthlyBars, RankedBars, useReorder } from "../components/Charts.tsx";
+import { MonthPace, PaceChart } from "../components/PaceChart.tsx";
 import { ReceiptRows } from "../components/ReceiptRows.tsx";
-import { addMonths, currentMonth, money, monthRange, monthlySeries } from "../format.ts";
+import { addMonths, currentMonth, money, monthName, monthRange, monthlySeries, todayIso } from "../format.ts";
 import { useAsync } from "../useAsync.ts";
 
 const RANGES = [
+  { key: "1", label: "1 Month", months: 1 },
   { key: "3", label: "3 Months", months: 3 },
   { key: "6", label: "6 Months", months: 6 },
   { key: "12", label: "12 Months", months: 12 },
 ] as const;
+
+type ChartStyle = "pace" | "bars";
+const CHART_KEY = "insights-chart";
+
+/** Pace or Bars for the main Insights chart, remembered in this browser. Pace unless you've picked Bars. */
+function useChartStyle(): [ChartStyle, (style: ChartStyle) => void] {
+  const [style, setStyle] = useState<ChartStyle>(() => (localStorage.getItem(CHART_KEY) === "bars" ? "bars" : "pace"));
+  return [style, (next) => {
+    setStyle(next);
+    localStorage.setItem(CHART_KEY, next);
+  }];
+}
 
 interface InsightsData {
   trend: MonthBar[];
@@ -26,6 +40,9 @@ interface InsightsData {
   previousMerchants: SummaryRow[];
   biggest: Receipt[];
   items: SummaryRow[];
+  /** Spending per day in the range, and (for 1 month) in the month before, for the pace chart. */
+  days: SummaryRow[];
+  previousDays: SummaryRow[];
 }
 
 export default function InsightsPage() {
@@ -38,20 +55,28 @@ export default function InsightsPage() {
   const startMonth = addMonths(end, -(range.months - 1));
   const span = { start: monthRange(startMonth).start, end: monthRange(end).end };
   const before = { start: monthRange(addMonths(startMonth, -range.months)).start, end: monthRange(addMonths(startMonth, -1)).end };
+  const [chart, setChart] = useChartStyle();
+  const pace = chart === "pace";
 
   const { data, error } = useAsync<InsightsData>(async () => {
-    const [byMonth, categories, merchants, previous, previousMerchants, biggest, items] = await Promise.all([
+    const [byMonth, categories, merchants, previous, previousMerchants, biggest, items, days, previousDays] = await Promise.all([
       api.summary("month", span, bills), api.summary("category", span, bills), api.summary("merchant", span, bills),
       api.summary("category", before, bills), api.summary("merchant", before, bills),
       // Rent and utilities come every month, so they're never "one-time", whatever the bills toggle says.
       api.listReceipts({ ...span, sort: "highest", limit: 5 }, false),
       api.summary("item", span, bills),
+      // Daily totals for the pace chart; loaded whichever chart is showing, so switching is instant.
+      api.summary("day", span, bills),
+      range.months === 1 ? api.summary("day", before, bills) : [],
     ]);
-    return { trend: monthlySeries(startMonth, range.months, byMonth), categories, merchants, previous, previousMerchants, biggest, items };
+    return { trend: monthlySeries(startMonth, range.months, byMonth), categories, merchants, previous, previousMerchants, biggest, items, days, previousDays };
   }, [range.key, version, bills]);
 
   const total = data?.trend.reduce((s, m) => s + m.total, 0) ?? 0;
   const activeMonths = data?.trend.filter((m) => m.total > 0).length ?? 0;
+  const oneMonth = range.months === 1;
+  const daysSoFar = Number(todayIso().slice(8, 10));
+  const lastMonthName = monthName(addMonths(end, -1), "long").split(" ")[0];
 
   return (
     <>
@@ -62,7 +87,7 @@ export default function InsightsPage() {
         <div className="chips" role="group" aria-label="Time Range">
           {RANGES.map((r) => (
             <button key={r.key} type="button" className={`chip${r.key === range.key ? " active" : ""}`} aria-pressed={r.key === range.key}
-                    onClick={() => setParams(r.key === "3" ? {} : { range: r.key })}>{r.label}</button>
+                    onClick={() => setParams(r.key === RANGES[0].key ? {} : { range: r.key })}>{r.label}</button>
           ))}
         </div>
       </div>
@@ -71,19 +96,35 @@ export default function InsightsPage() {
 
       <div className="stack">
         <section className="stats" aria-label="Summary">
-          <div className="stat"><div className="label">Total</div><div className="value num">{money(total)}</div><div className="delta">last {range.months} months</div></div>
-          <div className="stat"><div className="label">Per Month</div><div className="value num">{money(activeMonths ? total / activeMonths : 0)}</div><div className="delta">average of months with receipts</div></div>
+          <div className="stat"><div className="label">Total</div><div className="value num">{money(total)}</div><div className="delta">{oneMonth ? "this month" : `last ${range.months} months`}</div></div>
+          {oneMonth
+            ? <div className="stat"><div className="label">Per Day</div><div className="value num">{money(total / daysSoFar)}</div><div className="delta">average so far this month</div></div>
+            : <div className="stat"><div className="label">Per Month</div><div className="value num">{money(activeMonths ? total / activeMonths : 0)}</div><div className="delta">average of months with receipts</div></div>}
           <div className="stat"><div className="label">Top Category</div><div className="value" style={{ fontSize: 18 }}>{data?.categories[0]?.label ?? "–"}</div><div className="delta">{data?.categories[0] ? money(data.categories[0].total) : "no data"}</div></div>
           <div className="stat"><div className="label">Top Merchant</div><div className="value row-title" style={{ fontSize: 18 }}>{data?.merchants[0]?.label ?? "–"}</div><div className="delta">{data?.merchants[0] ? `${data.merchants[0].count} ${data.merchants[0].count === 1 ? "visit" : "visits"}` : "no data"}</div></div>
         </section>
 
         <div className="grid-chart">
           <section className="card fill-card">
-            <div className="card-head"><h2>Spending by Month</h2></div>
-            {data && <MonthlyBars rows={data.trend} highlight={end} onSelect={(m) => navigate(m === end ? "/" : `/?month=${m}`)} />}
+            <div className="card-head">
+              <h2>{pace ? "Spending Pace" : "Spending by Month"}</h2>
+              <div className="chips chart-toggle" role="group" aria-label="Chart Style">
+                {(["pace", "bars"] as const).map((k) => (
+                  <button key={k} type="button" className={`chip${chart === k ? " active" : ""}`} aria-pressed={chart === k} onClick={() => setChart(k)}>
+                    {k === "pace" ? "Pace" : "Bars"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {data && (pace && !oneMonth
+              ? <MonthPace days={data.days} months={data.trend.map((m) => m.label)} today={todayIso()} />
+              : pace
+              ? <PaceChart now={data.days} then={data.previousDays} range={span} before={before} today={todayIso()}
+                           ticks="weeks" names={{ now: "This Month", then: lastMonthName, thenText: lastMonthName, soFar: "so far this month" }} />
+              : <MonthlyBars rows={data.trend} highlight={end} onSelect={(m) => navigate(m === end ? "/" : `/?month=${m}`)} />)}
           </section>
           <section className="card">
-            <div className="card-head"><h2>vs Previous {range.months} Months</h2></div>
+            <div className="card-head"><h2>{oneMonth ? "vs Last Month" : `vs Previous ${range.months} Months`}</h2></div>
             {data && <Comparison current={data.categories} previous={data.previous} />}
           </section>
         </div>
@@ -106,7 +147,7 @@ export default function InsightsPage() {
             {data && <FrequentItems rows={data.items} />}
           </section>
         </div>
-        <p className="faint">Only receipts with a date and total are counted{bills ? "" : ", and bills (rent and utilities) are left out"}.{bills ? " Rent and utilities are never counted as one-time purchases." : ""} Click a month to open it on the Dashboard.</p>
+        <p className="faint">Only receipts with a date and total are counted{bills ? "" : ", and bills (rent and utilities) are left out"}.{bills ? " Rent and utilities are never counted as one-time purchases." : ""}{!pace ? " Click a month to open it on the Dashboard." : oneMonth ? " The dashed line is the same days last month." : " Each line adds up one month day by day; point at a month to pick out its line."}</p>
       </div>
     </>
   );

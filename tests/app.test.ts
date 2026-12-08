@@ -123,6 +123,9 @@ describe("receipts API", () => {
     expect(months.body).toEqual([{ label: "2026-11", total: 10.6, count: 1, parts: [{ label: "Dining", total: 10.6 }] }]);
     const cats = await request(ctx.app).get("/api/summary?group=category").expect(200);
     expect(cats.body).toEqual([{ label: "Dining", total: 10.6, count: 1 }]);
+    await request(ctx.app).post("/api/receipts/manual").send({ merchant: "Corner Cafe", date: "2026-11-02", total: "4", category: "" }).expect(201);
+    const days = await request(ctx.app).get("/api/summary?group=day").expect(200);
+    expect(days.body).toEqual([{ label: "2026-11-02", total: 4, count: 1 }, { label: "2026-11-14", total: 10.6, count: 1 }]);
     await request(ctx.app).get("/api/summary?group=bogus").expect(400);
   });
 

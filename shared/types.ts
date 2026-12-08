@@ -74,7 +74,7 @@ export interface ParserStatus {
   processor?: "GPU" | "CPU" | "CPU + GPU" | null;
 }
 
-export type SummaryGroup = "month" | "category" | "merchant" | "item";
+export type SummaryGroup = "month" | "day" | "category" | "merchant" | "item";
 
 export interface SummaryRow {
   label: string;
