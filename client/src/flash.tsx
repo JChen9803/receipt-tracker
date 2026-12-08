@@ -1,5 +1,9 @@
-/** Flash messages ("Saved.", "That receipt was already uploaded.") that survive a page change. */
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+/** Flash messages ("Saved.", "That receipt was already uploaded.") that survive a page change.
+ * Each one fades away after 5 seconds; hovering or focusing it holds it until you move away. */
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+
+const SHOW_MS = 5000;
+const FADE_MS = 250;
 
 type FlashKind = "ok" | "error";
 interface Flash { id: number; kind: FlashKind; text: string }
@@ -42,12 +46,33 @@ export function FlashMessages() {
   const { messages, dismiss } = useContext(MessagesContext);
   return (
     <>
-      {messages.map((m) => (
-        <div key={m.id} className={`flash ${m.kind}`} role={m.kind === "error" ? "alert" : "status"}>
-          <span>{m.text}</span>
-          <button type="button" aria-label="Dismiss" onClick={() => dismiss(m.id)}>×</button>
-        </div>
-      ))}
+      {messages.map((m) => <FlashMessage key={m.id} message={m} dismiss={dismiss} />)}
     </>
+  );
+}
+
+function FlashMessage({ message, dismiss }: { message: Flash; dismiss: (id: number) => void }) {
+  const [held, setHeld] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  useEffect(() => {
+    if (held) return;
+    const timer = setTimeout(() => setLeaving(true), SHOW_MS);
+    return () => clearTimeout(timer);
+  }, [held]);
+
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = setTimeout(() => dismiss(message.id), FADE_MS);
+    return () => clearTimeout(timer);
+  }, [leaving, dismiss, message.id]);
+
+  return (
+    <div className={`flash ${message.kind}${leaving ? " leaving" : ""}`} role={message.kind === "error" ? "alert" : "status"}
+         onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}
+         onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
+      <span>{message.text}</span>
+      <button type="button" aria-label="Dismiss" onClick={() => dismiss(message.id)}>×</button>
+    </div>
   );
 }

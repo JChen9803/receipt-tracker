@@ -280,6 +280,7 @@ button.chip.active { background: var(--primary); color: var(--on-primary); }
          border-radius: var(--radius); margin-bottom: 16px; animation: drop-in 0.3s var(--ease-out); }
 .flash.ok { background: var(--success-bg); color: var(--success); }
 .flash.error { background: var(--danger-bg); color: var(--danger); }
+.flash.leaving { opacity: 0; transform: translateY(-6px); transition: opacity 0.25s ease-in, transform 0.25s ease-in; }
 .flash button { background: transparent; border: 0; color: inherit; cursor: pointer; padding: 0 2px; font-size: 16px; line-height: 1; }
 
 /* ---------- upload overlay + progress ---------- */
