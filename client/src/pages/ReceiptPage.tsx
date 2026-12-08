@@ -1,12 +1,13 @@
 import { IconAlertTriangle, IconBuildingStore, IconChevronLeft, IconTrash } from "@tabler/icons-react";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { type Receipt, type ReviewField } from "../../../shared/types.ts";
 import { api, ApiRequestError } from "../api.ts";
 import { useApp } from "../appState.tsx";
+import { categoryColor, categoryIcon } from "../categories.tsx";
 import { CategoryField, DateField } from "../components/Pickers.tsx";
 import { useFlash } from "../flash.tsx";
-import { longDate, money } from "../format.ts";
+import { fullDate, money } from "../format.ts";
 import { PrivateImage } from "../components/PrivateImage.tsx";
 import NotFound from "./NotFound.tsx";
 
@@ -102,6 +103,7 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
   }
 
   const visibleItems = showAllItems ? r.items : r.items.slice(0, ITEMS_PREVIEW);
+  const CategoryIcon = categoryIcon(values.category);
 
   return (
     <>
@@ -125,13 +127,17 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
         )}
 
         <section className="card">
-          <div className="summary">
-            {image && <PrivateImage key={image} className="thumb" compact src={image} alt="Receipt photo, tap to enlarge" />}
-            <div style={{ minWidth: 0 }}>
-              <div className="row-title">{values.merchant || "Unknown merchant"}</div>
+          {/* A banner in the category's color with a torn-receipt bottom edge; it follows the form as you edit. */}
+          <div className="summary receipt-banner" style={{ "--cat": categoryColor(values.category) } as CSSProperties}>
+            <div className="receipt-banner-main">
+              <div className="receipt-banner-top">
+                <span className="receipt-banner-merchant">{values.merchant || "Unknown merchant"}</span>
+                <span className="receipt-banner-pill"><CategoryIcon size={14} aria-hidden="true" />{values.category}</span>
+              </div>
               <div className="summary-total num">{values.total && Number.isFinite(Number(values.total)) ? money(Number(values.total), r.currency) : "–"}</div>
-              <div className="faint">{values.date ? longDate(values.date) : "No date"}</div>
+              <div className="receipt-banner-date">{values.date ? fullDate(values.date) : "No date"}</div>
             </div>
+            {image && <PrivateImage key={image} className="thumb" compact src={image} alt="Receipt photo, tap to enlarge" />}
           </div>
 
           {!confirmed && checkCount > 0 && (
