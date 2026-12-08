@@ -154,7 +154,23 @@ a.merchant-row:hover { background: var(--fill); text-decoration: none; }
 /* In a card that's taller than it needs (its neighbour in the row is longer), the bars grow to fill it. */
 .fill-card { display: flex; flex-direction: column; }
 .fill-card .monthly-chart { flex: 1; display: flex; flex-direction: column; }
+.monthly-chart .plot { display: flex; flex-direction: column; min-width: 0; }
+.fill-card .plot { flex: 1; }
 .fill-card .bars { flex: 1; height: auto; min-height: 140px; }
+/* Short ranges: the key sits to the right of the bars instead of under them (under them again on phones). */
+.monthly-chart.beside, .fill-card .monthly-chart.beside { flex-direction: row; display: flex; gap: 24px; }
+.monthly-chart.beside .plot { flex: 1; }
+.monthly-chart.beside .chart-key { flex: none; width: 150px; flex-direction: column; flex-wrap: nowrap; justify-content: center;
+                                   gap: 14px; margin-top: 0; padding-left: 18px; border-left: 1px solid var(--line); font-size: 12px; }
+.monthly-chart.beside .legend { flex-direction: column; gap: 7px; }
+.monthly-chart.beside .chart-key .avg { margin-left: 0; white-space: normal; }
+@media (max-width: 760px) {
+  .monthly-chart.beside, .fill-card .monthly-chart.beside { flex-direction: column; gap: 0; }
+  .monthly-chart.beside .chart-key { width: auto; flex-direction: row; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px;
+                                     margin-top: 10px; padding-left: 0; border-left: 0; font-size: 11px; }
+  .monthly-chart.beside .legend { flex-direction: row; gap: 4px 12px; }
+  .monthly-chart.beside .chart-key .avg { margin-left: auto; white-space: nowrap; }
+}
 .bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
 .bar { width: 100%; max-width: 56px; border-radius: 6px; background: var(--accent-bg); min-height: 3px; transform-origin: bottom;
        transition: height 0.55s var(--ease-out), background-color 0.3s; animation: grow-up 0.6s var(--ease-out) backwards; }

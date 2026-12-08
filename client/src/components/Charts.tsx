@@ -14,10 +14,11 @@ export interface MonthBar {
 
 /**
  * Vertical bars, one per month, each split into its categories with its amount on top, and a dashed line at the
- * average month (of months with spending). The key below names the categories' colors and the average. `highlight` is the month drawn at full strength;
+ * average month (of months with spending). The key below (or beside it, with `keyBeside`, for short ranges) names the categories' colors and the average. `highlight` is the month drawn at full strength;
  * with `onSelect`, clicking a month picks it. With 4 months or fewer the bars are wider and grouped in the middle. Bars are keyed by month, so moving to the next or previous month slides the whole row sideways (see useSlide).
  */
-export function MonthlyBars({ rows, highlight, onSelect }: { rows: MonthBar[]; highlight?: string; onSelect?: (month: string) => void }) {
+export function MonthlyBars({ rows, highlight, onSelect, keyBeside = false }:
+  { rows: MonthBar[]; highlight?: string; onSelect?: (month: string) => void; keyBeside?: boolean }) {
   const max = Math.max(...rows.map((r) => r.total), 1);
   const active = rows.filter((r) => r.total > 0);
   const average = active.length ? active.reduce((sum, r) => sum + r.total, 0) / active.length : 0;
@@ -29,7 +30,8 @@ export function MonthlyBars({ rows, highlight, onSelect }: { rows: MonthBar[]; h
   for (const r of rows) for (const p of r.parts ?? []) spent.set(p.label, (spent.get(p.label) ?? 0) + p.total);
   const legend = [...spent].filter(([, total]) => total > 0).sort((a, b) => b[1] - a[1]).map(([label]) => label);
   return (
-    <div ref={chart} className="monthly-chart" role="group" aria-label="Spending by Month">
+    <div ref={chart} className={`monthly-chart${keyBeside ? " beside" : ""}`} role="group" aria-label="Spending by Month">
+      <div className="plot">
       <div className={`bars${size}${onSelect ? " clickable" : ""}`}>
         {active.length > 1 && (
           <div className="avg-line" style={{ bottom: `${(average / max) * 88}%` }} aria-hidden="true" />
@@ -59,6 +61,7 @@ export function MonthlyBars({ rows, highlight, onSelect }: { rows: MonthBar[]; h
       </div>
       <div className={`bar-labels${size}`} aria-hidden="true">
         {rows.map((r) => <span key={r.label} data-slide={`label-${r.label}`} className={r.label === highlight ? "current" : ""}>{r.short}</span>)}
+      </div>
       </div>
       {(legend.length > 0 || active.length > 1) && (
         <div className="chart-key">
