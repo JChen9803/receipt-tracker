@@ -1,4 +1,4 @@
-import { IconAlertTriangle, IconBuildingStore, IconChevronLeft, IconTrash } from "@tabler/icons-react";
+import { IconAlertTriangle, IconBuildingStore, IconChevronDown, IconChevronLeft, IconTrash } from "@tabler/icons-react";
 import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { type Receipt, type ReviewField } from "../../../shared/types.ts";
@@ -54,6 +54,7 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
   const { changed } = useApp();
   const [saving, setSaving] = useState(false);
   const [showAllItems, setShowAllItems] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [values, setValues] = useState({
     merchant: r.merchant ?? "",
     date: r.date ?? "",
@@ -119,81 +120,85 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
         </button>
       </div>
 
-      <div className={image ? "review" : "review no-photo"}>
-        {image && (
-          <div className="receipt-image">
-            <PrivateImage key={image} src={image} alt="Receipt photo" />
+      {/* One card: the colored banner across the top, then the photo beside the details, so they read as one receipt. */}
+      <section className={`card receipt-card${image ? "" : " no-photo"}`}>
+        <div className="receipt-banner" style={{ "--cat": categoryColor(values.category) } as CSSProperties}>
+          <div className="receipt-banner-top">
+            <span className="receipt-banner-merchant">{values.merchant || "Unknown merchant"}</span>
+            <span className="receipt-banner-pill"><CategoryIcon size={14} aria-hidden="true" />{values.category}</span>
           </div>
-        )}
+          <div className="summary-total num">{values.total && Number.isFinite(Number(values.total)) ? money(Number(values.total), r.currency) : "–"}</div>
+          <div className="receipt-banner-date">{values.date ? fullDate(values.date) : "No date"}</div>
+        </div>
 
-        <section className="card">
-          {/* A banner in the category's color with a torn-receipt bottom edge; it follows the form as you edit. */}
-          <div className="summary receipt-banner" style={{ "--cat": categoryColor(values.category) } as CSSProperties}>
-            <div className="receipt-banner-main">
-              <div className="receipt-banner-top">
-                <span className="receipt-banner-merchant">{values.merchant || "Unknown merchant"}</span>
-                <span className="receipt-banner-pill"><CategoryIcon size={14} aria-hidden="true" />{values.category}</span>
-              </div>
-              <div className="summary-total num">{values.total && Number.isFinite(Number(values.total)) ? money(Number(values.total), r.currency) : "–"}</div>
-              <div className="receipt-banner-date">{values.date ? fullDate(values.date) : "No date"}</div>
-            </div>
-            {image && <PrivateImage key={image} className="thumb" compact src={image} alt="Receipt photo, tap to enlarge" />}
-          </div>
-
-          {!confirmed && checkCount > 0 && (
-            <p className="muted" style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 14 }}>
-              <IconAlertTriangle size={15} style={{ color: "var(--warn)" }} aria-hidden="true" />
-              {checkCount === 1 ? "1 field needs a look" : `${checkCount} fields need a look`} before you confirm.
-            </p>
-          )}
-
-          <form id="receipt-form" className="fields" onSubmit={onSave}>
-            <Field id="f-merchant" label="Merchant" check={needsCheck("merchant")} missing={isMissing("merchant")}>
-              <IconBuildingStore size={17} className="field-icon" aria-hidden="true" />
-              <input id="f-merchant" value={values.merchant} onChange={(e) => set("merchant")(e.target.value)} autoComplete="off" />
-            </Field>
-            <Field id="f-date" label="Date" check={needsCheck("date")} missing={isMissing("date")} bare>
-              <DateField id="f-date" value={values.date} onChange={set("date")} check={needsCheck("date")} />
-            </Field>
-            <Field id="f-total" label={`Total (${r.currency})`} check={needsCheck("total")} missing={isMissing("total")}>
-              <span className="field-icon prefix" aria-hidden="true">{r.currency === "USD" ? "$" : r.currency}</span>
-              <input id="f-total" inputMode="decimal" value={values.total} onChange={(e) => set("total")(e.target.value)} autoComplete="off" />
-            </Field>
-            <Field id="f-category" label="Category" check={needsCheck("category")} bare>
-              <CategoryField id="f-category" value={values.category} onChange={set("category")} auto={false} check={needsCheck("category")} />
-            </Field>
-          </form>
-
-          {r.items.length > 0 && (
-            <div style={{ marginTop: 18 }}>
-              <div className="field-label"><span>Items</span><span>{r.items.length}</span></div>
-              <div className="items-list">
-                {visibleItems.map((it, i) => (
-                  <div className="item" key={i}><span>{it.name}</span><span className="num">{money(it.price, r.currency)}</span></div>
-                ))}
-              </div>
-              {r.items.length > ITEMS_PREVIEW && (
-                <button type="button" className="link-btn" onClick={() => setShowAllItems((s) => !s)} aria-expanded={showAllItems}>
-                  {showAllItems ? "Show Fewer" : `${r.items.length - ITEMS_PREVIEW} More`}
-                </button>
-              )}
-            </div>
-          )}
-
+        <div className="receipt-body">
           {image && (
-            <details className="raw">
-              <summary>Raw Parser Output</summary>
-              <pre>{r.raw_text || "(nothing extracted)"}</pre>
-            </details>
+            <div className={`receipt-image${photoOpen ? " expanded" : ""}`}>
+              <PrivateImage key={image} src={image} alt="Receipt photo" />
+              {/* Phones show a strip of the photo; this opens the rest. */}
+              <button type="button" className="photo-expand" aria-expanded={photoOpen} onClick={() => setPhotoOpen((o) => !o)}>
+                {photoOpen ? "Show Less" : "Show Whole Photo"}
+                <IconChevronDown size={14} className={`menu-chevron${photoOpen ? " open" : ""}`} aria-hidden="true" />
+              </button>
+            </div>
           )}
 
-          <div className="confirm-bar">
-            <button type="submit" form="receipt-form" className="btn primary large" style={{ width: "100%" }} disabled={saving}>
-              {saving ? "Saving…" : confirmed ? "Save Changes" : "Confirm Receipt"}
-            </button>
+          <div className="receipt-details">
+            {!confirmed && checkCount > 0 && (
+              <p className="muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <IconAlertTriangle size={15} style={{ color: "var(--warn)" }} aria-hidden="true" />
+                {checkCount === 1 ? "1 field needs a look" : `${checkCount} fields need a look`} before you confirm.
+              </p>
+            )}
+
+            <form id="receipt-form" className="fields" onSubmit={onSave}>
+              <Field id="f-merchant" label="Merchant" check={needsCheck("merchant")} missing={isMissing("merchant")}>
+                <IconBuildingStore size={17} className="field-icon" aria-hidden="true" />
+                <input id="f-merchant" value={values.merchant} onChange={(e) => set("merchant")(e.target.value)} autoComplete="off" />
+              </Field>
+              <Field id="f-date" label="Date" check={needsCheck("date")} missing={isMissing("date")} bare>
+                <DateField id="f-date" value={values.date} onChange={set("date")} check={needsCheck("date")} />
+              </Field>
+              <Field id="f-total" label={`Total (${r.currency})`} check={needsCheck("total")} missing={isMissing("total")}>
+                <span className="field-icon prefix" aria-hidden="true">{r.currency === "USD" ? "$" : r.currency}</span>
+                <input id="f-total" inputMode="decimal" value={values.total} onChange={(e) => set("total")(e.target.value)} autoComplete="off" />
+              </Field>
+              <Field id="f-category" label="Category" check={needsCheck("category")} bare>
+                <CategoryField id="f-category" value={values.category} onChange={set("category")} auto={false} check={needsCheck("category")} />
+              </Field>
+            </form>
+
+            {r.items.length > 0 && (
+              <div style={{ marginTop: 18 }}>
+                <div className="field-label"><span>Items</span><span>{r.items.length}</span></div>
+                <div className="items-list">
+                  {visibleItems.map((it, i) => (
+                    <div className="item" key={i}><span>{it.name}</span><span className="num">{money(it.price, r.currency)}</span></div>
+                  ))}
+                </div>
+                {r.items.length > ITEMS_PREVIEW && (
+                  <button type="button" className="link-btn" onClick={() => setShowAllItems((s) => !s)} aria-expanded={showAllItems}>
+                    {showAllItems ? "Show Fewer" : `${r.items.length - ITEMS_PREVIEW} More`}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {image && (
+              <details className="raw">
+                <summary>Raw Parser Output</summary>
+                <pre>{r.raw_text || "(nothing extracted)"}</pre>
+              </details>
+            )}
+
+            <div className="confirm-bar">
+              <button type="submit" form="receipt-form" className="btn primary large" style={{ width: "100%" }} disabled={saving}>
+                {saving ? "Saving…" : confirmed ? "Save Changes" : "Confirm Receipt"}
+              </button>
+            </div>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </>
   );
 }
