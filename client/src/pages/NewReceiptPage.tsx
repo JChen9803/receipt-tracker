@@ -88,7 +88,7 @@ export default function NewReceiptPage() {
           <Field id="m-category" label="Category">
             <span className="dot" style={{ background: values.category ? categoryColor(values.category) : "var(--line-strong)" }} aria-hidden="true" />
             <select id="m-category" value={values.category} onChange={(e) => set("category")(e.target.value)}>
-              <option value="">Pick from the merchant</option>
+              <option value="">Auto (based on the merchant)</option>
               {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
             </select>
           </Field>
