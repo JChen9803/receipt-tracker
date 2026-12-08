@@ -5,7 +5,7 @@ import { unlink, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import express, { type ErrorRequestHandler, type Request, type Response } from "express";
 import multer from "multer";
-import { BILL_CATEGORIES, isCategory, type ParserStatus, type ReceiptQuery, type ReceiptUpdate, type UploadResult } from "../shared/types.ts";
+import { BILL_CATEGORIES, isCategory, type LineItem, type ManualReceipt, type ParserStatus, type ReceiptQuery, type ReceiptUpdate, type UploadResult } from "../shared/types.ts";
 import { Assistant, AssistantUnavailableError, type ChatFn, MAX_QUESTION_LENGTH } from "./assistant.ts";
 import { authRoutes, blockDemo, currentUser, requireUser } from "./auth.ts";
 import { categorize, rememberCorrection } from "./categorize.ts";
@@ -128,6 +128,34 @@ export function createApp(config: AppConfig) {
     });
     const body: UploadResult = { receipt: receipts.getReceipt(id)!, warning };
     res.status(201).json(body);
+  });
+
+  app.post("/api/receipts/manual", blockDemo, (req, res) => {
+    const body = (req.body ?? {}) as Partial<ManualReceipt>;
+    const merchant = String(body.merchant ?? "").trim().slice(0, 200);
+    if (!merchant) return void res.status(400).json({ error: "Enter the merchant." });
+    const date = String(body.date ?? "").trim();
+    if (!isValidDate(date)) return void res.status(400).json({ error: "Enter a date like YYYY-MM-DD." });
+    const total = parseMoney(body.total);
+    if (total.error) return void res.status(400).json({ error: total.error });
+    if (total.value === null) return void res.status(400).json({ error: "Enter the total." });
+
+    const items: LineItem[] = [];
+    for (const it of Array.isArray(body.items) ? body.items.slice(0, 200) : []) {
+      const name = String(it?.name ?? "").trim().slice(0, 200);
+      const price = parseMoney(it?.price);
+      if (!name && price.value === null && !price.error) continue; // a blank row
+      if (!name) return void res.status(400).json({ error: "Every item needs a name." });
+      if (price.error || price.value === null) return void res.status(400).json({ error: `Enter a price like 3.49 for ${name}.` });
+      items.push({ name, price: price.value });
+    }
+
+    const receipts = mine(res);
+    const guess = categorize(receipts, merchant);
+    const category = isCategory(body.category) ? body.category : guess;
+    const id = receipts.insertReceipt({ merchant, date, total: total.value, category, items, status: "confirmed" });
+    if (category !== guess) rememberCorrection(receipts, merchant, category); // learn from the pick, as with edits
+    res.status(201).json(receipts.getReceipt(id));
   });
 
   app.patch("/api/receipts/:id", blockDemo, (req, res) => {

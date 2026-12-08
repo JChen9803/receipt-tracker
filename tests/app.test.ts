@@ -82,6 +82,30 @@ describe("receipts API", () => {
     expect((await request(ctx.app).patch("/api/receipts/999").send({})).status).toBe(404);
   });
 
+  it("adds a receipt typed in by hand, confirmed, with its items", async () => {
+    const add = (body: object) => request(ctx.app).post("/api/receipts/manual").send(body);
+    const res = await add({
+      merchant: " Corner Cafe ", date: "2026-11-20", total: "$12.50", category: "",
+      items: [{ name: "Latte", price: "4.75" }, { name: " ", price: "" }, { name: "Bagel", price: "$7.75" }],
+    });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      merchant: "Corner Cafe", date: "2026-11-20", total: 12.5, category: "Dining", status: "confirmed",
+      image_path: null, items: [{ name: "Latte", price: 4.75 }, { name: "Bagel", price: 7.75 }],
+    });
+
+    // Picking a category on purpose is remembered for that merchant, like an edit.
+    expect((await add({ merchant: "Corner Cafe", date: "2026-11-21", total: "3", category: "Groceries", items: [] })).body.category).toBe("Groceries");
+    expect((await add({ merchant: "Corner Cafe", date: "2026-11-22", total: "3", category: "" })).body.category).toBe("Groceries");
+
+    expect((await add({ date: "2026-11-20", total: "1" })).body.error).toMatch(/merchant/);
+    expect((await add({ merchant: "X", date: "2026-02-30", total: "1" })).body.error).toMatch(/YYYY-MM-DD/);
+    expect((await add({ merchant: "X", date: "2026-11-20", total: "" })).body.error).toMatch(/total/);
+    expect((await add({ merchant: "X", date: "2026-11-20", total: "1", items: [{ name: "", price: "2" }] })).body.error).toMatch(/name/);
+    expect((await add({ merchant: "X", date: "2026-11-20", total: "1", items: [{ name: "Gum", price: "lots" }] })).body.error).toMatch(/Gum/);
+    expect(await receipts()).toHaveLength(3);
+  });
+
   it("gets and deletes a single receipt and its image", async () => {
     const { body } = await upload();
     const image = `/uploads/${body.receipt.image_path}`;

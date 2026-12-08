@@ -6,6 +6,7 @@ import { FlashProvider } from "./flash.tsx";
 import Dashboard from "./pages/Dashboard.tsx";
 import InsightsPage from "./pages/InsightsPage.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import NewReceiptPage from "./pages/NewReceiptPage.tsx";
 import ReceiptPage from "./pages/ReceiptPage.tsx";
 import ReceiptsPage from "./pages/ReceiptsPage.tsx";
 import SettingsPage from "./pages/SettingsPage.tsx";
@@ -19,6 +20,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/receipts" element={<ReceiptsPage />} />
+            <Route path="/receipts/new" element={<NewReceiptPage />} />
             <Route path="/receipts/:id" element={<ReceiptPage />} />
             <Route path="/insights" element={<InsightsPage />} />
             <Route path="/settings" element={<SettingsPage />} />

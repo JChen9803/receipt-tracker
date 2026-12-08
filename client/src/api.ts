@@ -1,6 +1,6 @@
 /** Typed wrappers around the JSON API in server/app.ts. */
 import type {
-  ApiError, AskResult, AuthState, Credentials, NewUser, ParserStatus, PasswordChange, Receipt, ReceiptCounts, ReceiptQuery, ReceiptUpdate,
+  ApiError, AskResult, AuthState, Credentials, ManualReceipt, NewUser, ParserStatus, PasswordChange, Receipt, ReceiptCounts, ReceiptQuery, ReceiptUpdate,
   SummaryGroup, SummaryRow, UploadResult, User,
 } from "../../shared/types.ts";
 
@@ -59,6 +59,7 @@ export const api = {
     form.append("receipt", file);
     return request<UploadResult>("/api/receipts", { method: "POST", body: form });
   },
+  addManual: (body: ManualReceipt) => postJson<Receipt>("/api/receipts/manual", body),
   update: (id: number, body: ReceiptUpdate) =>
     request<Receipt>(`/api/receipts/${id}`, {
       method: "PATCH",

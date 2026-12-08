@@ -269,6 +269,7 @@ button.chip.active { background: var(--primary); color: var(--on-primary); }
 
 /* ---------- review screen ---------- */
 .review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 20px; align-items: start; }
+.review.no-photo { grid-template-columns: minmax(0, 560px); }
 .receipt-image { display: block; padding: 12px; background: var(--fill); border-radius: var(--radius-lg); }
 /* The whole receipt fits in the window (below the page title), however long it is; click it for full size. */
 .receipt-image img { display: block; max-width: 100%; max-height: calc(100vh - 160px); width: auto; height: auto;
@@ -522,3 +523,30 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Add Receipt menu and manual entry ---------- */
+.menu-wrap { position: relative; display: inline-flex; }
+.menu-chevron { margin-left: -1px; margin-right: -4px; opacity: 0.8; transition: transform 0.15s; }
+.menu-chevron.open { transform: rotate(180deg); }
+.menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 250px; padding: 5px;
+        background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16); animation: menu-in 0.14s ease-out; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }
+.menu-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 10px; border: 0; border-radius: var(--radius);
+             background: none; color: var(--text); text-align: left; cursor: pointer; }
+.menu-item > svg { color: var(--text-2); flex: none; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--fill); outline: none; }
+.menu-title { display: block; font-size: 14px; font-weight: 500; }
+.menu-hint { display: block; font-size: 12px; color: var(--text-3); }
+.btn-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn-pair .btn.large { font-size: 14px; padding: 0 10px; }
+
+.manual-card { max-width: 560px; }
+.manual-card .fields { margin-top: 0; grid-template-columns: minmax(0, 1fr); }
+.field-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.manual-card .input-wrap { min-width: 0; }
+.item-rows { display: grid; gap: 6px; }
+.item-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px 34px; gap: 6px; align-items: center; }
+.item-row .input-wrap { height: 36px; padding: 0 10px; }
+.item-row .price input { text-align: right; font-variant-numeric: tabular-nums; }
+.link-btn.add-item { justify-self: start; color: var(--accent); font-weight: 500; }
