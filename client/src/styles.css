@@ -236,8 +236,33 @@ button.chip.active { background: var(--primary); color: var(--on-primary); }
 .show-more:hover { color: var(--text); background: var(--fill); }
 .show-more svg { transition: transform 0.25s var(--ease-out); }
 .show-more[aria-expanded="true"] svg { transform: rotate(180deg); }
-.month-group + .month-group { margin-top: 20px; }
-.month-group-head { display: flex; justify-content: space-between; padding: 0 0 6px; font-size: 12px; color: var(--text-2); font-weight: 500; }
+/* Receipts page timeline: a rail down the left, a dot per month, and the month header sticks while you scroll it. */
+.timeline { --tl-gutter: 30px; --tl-dot: 16px; }
+.tl-month { position: relative; padding-left: var(--tl-gutter); }
+.tl-month + .tl-month { margin-top: 18px; }
+.tl-month::before { content: ""; position: absolute; left: calc(var(--tl-dot) / 2 - 1px); top: 24px; bottom: -18px; width: 2px;
+                    border-radius: 1px; background: var(--line-strong); }
+.tl-month:last-child::before { bottom: 0; }
+.tl-head { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: calc(var(--tl-gutter) - var(--tl-dot));
+           margin-left: calc(-1 * var(--tl-gutter)); padding: 10px 0; background: var(--bg); }
+/* a soft fade under the header so rows slide out of view instead of being cut */
+.tl-head::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 10px; pointer-events: none;
+                  background: linear-gradient(var(--bg), transparent); }
+.tl-dot { width: var(--tl-dot); height: var(--tl-dot); flex: none; border-radius: 50%; background: var(--bg); border: 3px solid var(--text-3); }
+.tl-month.current .tl-dot { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-bg); }
+.tl-title { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.tl-title h2 { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.15; }
+.tl-year { color: var(--text-3); font-weight: 500; }
+.tl-meta { font-size: 12px; color: var(--text-2); }
+.tl-total { font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+.tl-month.current .tl-total { color: var(--accent); }
+.tl-day { position: relative; padding-top: 8px; }
+.tl-day + .tl-day { margin-top: 4px; }
+.tl-day-label { margin: 0 0 6px; line-height: 16px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+/* a small tick on the rail beside each day */
+.tl-day-label::before { content: ""; position: absolute; left: calc(var(--tl-dot) / 2 - 4px - var(--tl-gutter)); top: 12px;
+                        width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); box-shadow: 0 0 0 3px var(--bg); }
+.tl-card { padding-top: 6px; padding-bottom: 6px; }
 
 /* ---------- search ---------- */
 .search { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: var(--radius);
@@ -393,6 +418,9 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
   .desktop-only { display: none !important; }
   .phone-only { display: revert !important; }
   .page-head { margin-bottom: 14px; }
+  .timeline { --tl-gutter: 24px; --tl-dot: 14px; }
+  .tl-title h2 { font-size: 20px; }
+  .tl-total { font-size: 16px; }
   .tabbar { display: flex; position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; justify-content: space-around;
             padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
   .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 12px; color: var(--text-3);

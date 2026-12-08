@@ -6,7 +6,7 @@ import { api } from "../api.ts";
 import { useApp } from "../appState.tsx";
 import { AddReceiptButtons } from "../components/AddReceipt.tsx";
 import { ReceiptRows } from "../components/ReceiptRows.tsx";
-import { money, monthName } from "../format.ts";
+import { currentMonth, dayHeading, money } from "../format.ts";
 import { useAsync } from "../useAsync.ts";
 
 export default function ReceiptsPage() {
@@ -44,15 +44,22 @@ export default function ReceiptsPage() {
     [q, status, category, version],
   );
 
-  // Group by month, newest first: "November 2026 · $612.40".
+  // Group by month, then by day inside each month, newest first (the list already comes sorted).
   const groups = useMemo(() => {
-    const map = new Map<string, Receipt[]>();
+    const months = new Map<string, Map<string, Receipt[]>>();
     for (const r of data ?? []) {
-      const key = r.date?.slice(0, 7) ?? "undated";
-      map.set(key, [...(map.get(key) ?? []), r]);
+      const month = r.date?.slice(0, 7) ?? "undated";
+      const days = months.get(month) ?? new Map<string, Receipt[]>();
+      const day = r.date ?? "";
+      days.set(day, [...(days.get(day) ?? []), r]);
+      months.set(month, days);
     }
-    return [...map.entries()];
+    return [...months.entries()].map(([month, days]) => {
+      const receipts = [...days.values()].flat();
+      return { month, days: [...days.entries()], count: receipts.length, total: receipts.reduce((s, r) => s + (r.total ?? 0), 0) };
+    });
   }, [data]);
+  const thisMonth = currentMonth();
 
   const filtered = !!(q || status || category);
 
@@ -94,15 +101,36 @@ export default function ReceiptsPage() {
           {filtered ? "No receipts match. Try another search or filter." : "No receipts yet. Add one to get started."}
         </div>
       )}
-      {groups.map(([month, receipts]) => (
-        <section key={month} className="month-group">
-          <div className="month-group-head">
-            <span>{month === "undated" ? "No date" : monthName(month)}</span>
-            <span className="num">{money(receipts.reduce((s, r) => s + (r.total ?? 0), 0))}</span>
-          </div>
-          <div className="card" style={{ paddingTop: 6, paddingBottom: 6 }}><ReceiptRows receipts={receipts} /></div>
-        </section>
-      ))}
+      <div className="timeline">
+        {groups.map(({ month, days, count, total }) => (
+          <section key={month} className={`tl-month${month === thisMonth ? " current" : ""}`} aria-label={monthLabel(month)}>
+            {/* Sticks to the top while you scroll through the month; the next month pushes it away. */}
+            <header className="tl-head">
+              <span className="tl-dot" aria-hidden="true" />
+              <span className="tl-title">
+                <h2>{month === "undated" ? "No Date" : <>{monthOnly(month)} <span className="tl-year">{month.slice(0, 4)}</span></>}</h2>
+                <span className="tl-meta">{count} {count === 1 ? "receipt" : "receipts"}</span>
+              </span>
+              <span className="tl-total num">{money(total)}</span>
+            </header>
+            {days.map(([day, receipts]) => (
+              <div key={day} className="tl-day">
+                <h3 className="tl-day-label">{dayHeading(day || null)}</h3>
+                <div className="card tl-card"><ReceiptRows receipts={receipts} showDate={false} /></div>
+              </div>
+            ))}
+          </section>
+        ))}
+      </div>
     </>
   );
+}
+
+function monthOnly(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long" });
+}
+
+function monthLabel(month: string): string {
+  return month === "undated" ? "No date" : `${monthOnly(month)} ${month.slice(0, 4)}`;
 }
