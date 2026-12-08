@@ -27,14 +27,13 @@ export function todayIso(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** "Today", "Yesterday", "Nov 28", or "Nov 28, 2025" for other years. */
+/** "Today", "Nov 28", or "Nov 28, 2025" for other years. */
 export function relativeDay(iso: string | null): string {
   if (!iso) return "No date";
   const day = localDay(iso);
   const today = localDay(todayIso());
   const diff = Math.round((today.getTime() - day.getTime()) / 86_400_000);
   if (diff === 0) return "Today";
-  if (diff === 1) return "Yesterday";
   return day.toLocaleDateString("en-US", {
     month: "short", day: "numeric", ...(day.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}),
   });
@@ -87,14 +86,13 @@ export function monthlySeries(first: string, count: number, totals: SummaryRow[]
   });
 }
 
-/** Day divider labels: "Today", "Yesterday", "Sat, Dec 5", or "Sat, Dec 5, 2025" for other years. */
+/** Day divider labels: "Today", "Sat, Dec 5", or "Sat, Dec 5, 2025" for other years. */
 export function dayHeading(iso: string | null): string {
   if (!iso) return "No date";
   const day = localDay(iso);
   const today = localDay(todayIso());
   const diff = Math.round((today.getTime() - day.getTime()) / 86_400_000);
   if (diff === 0) return "Today";
-  if (diff === 1) return "Yesterday";
   return day.toLocaleDateString("en-US", {
     weekday: "short", month: "short", day: "numeric", ...(day.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}),
   });
