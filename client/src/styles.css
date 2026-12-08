@@ -641,14 +641,14 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .manual-card { max-width: 560px; }
 .manual-card .fields { margin-top: 0; grid-template-columns: minmax(0, 1fr); }
 .field-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-.manual-card .input-wrap { min-width: 0; height: 42px; background: var(--fill); border-color: transparent;
+.fields .input-wrap { min-width: 0; height: 42px; background: var(--fill); border-color: transparent;
                           transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s; }
-.manual-card .input-wrap:hover { border-color: var(--line-strong); }
-.manual-card .input-wrap:focus-within, .manual-card .input-wrap.open { background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
-.manual-card .input-wrap.check { background: var(--warn-bg); border-color: var(--warn-line); }
+.fields .input-wrap:hover { border-color: var(--line-strong); }
+.fields .input-wrap:focus-within, .fields .input-wrap.open { background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+.fields .input-wrap.check { background: var(--warn-bg); border-color: var(--warn-line); }
 .field-icon { flex: none; color: var(--text-3); transition: color 0.15s; }
 .input-wrap:focus-within .field-icon, .input-wrap.open .field-icon { color: var(--accent); }
-.field-icon.prefix { font-weight: 600; width: 10px; text-align: center; }
+.field-icon.prefix { font-weight: 600; min-width: 10px; text-align: center; }
 
 /* Date and category pickers (components/Pickers.tsx), drawn by the app instead of the browser. */
 .picker { position: relative; min-width: 0; }

@@ -55,7 +55,9 @@ function addDays(iso: string, delta: number): string {
 /** Phones get the calendar only: the number keyboard would cover it. */
 const touch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
-export function DateField({ id, value, onChange, required }: { id: string; value: string; onChange: (iso: string) => void; required?: boolean }) {
+export function DateField({ id, value, onChange, required, check }: {
+  id: string; value: string; onChange: (iso: string) => void; required?: boolean; check?: boolean;
+}) {
   const [text, setText] = useState(toUs(value));
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -88,7 +90,7 @@ export function DateField({ id, value, onChange, required }: { id: string; value
   return (
     <div className="picker" ref={wrap}
          onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); input.current?.focus(); } }}>
-      <div className={`input-wrap${open ? " open" : ""}${invalid ? " check" : ""}`}>
+      <div className={`input-wrap${open ? " open" : ""}${invalid || check ? " check" : ""}`}>
         <IconCalendar size={17} className="field-icon" aria-hidden="true" />
         <input id={id} ref={input} value={text} onChange={(e) => type(e.target.value)} onClick={() => setOpen(true)}
                onBlur={() => { if (invalid) setText(toUs(value)); }}
@@ -152,9 +154,11 @@ function Calendar({ value, onPick }: { value: string; onPick: (iso: string) => v
 
 const AUTO_LABEL = "Auto (based on the merchant)";
 
-/** Category dropdown: "" means Auto. Each option shows the category's tile, and so does the field once picked. */
-export function CategoryField({ id, value, onChange }: { id: string; value: string; onChange: (category: string) => void }) {
-  const options = ["", ...CATEGORIES];
+/** Category dropdown: "" means Auto (left out with auto={false}). Each option shows the category's tile, and so does the field once picked. */
+export function CategoryField({ id, value, onChange, auto = true, check }: {
+  id: string; value: string; onChange: (category: string) => void; auto?: boolean; check?: boolean;
+}) {
+  const options = auto ? ["", ...CATEGORIES] : [...CATEGORIES];
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const wrap = useRef<HTMLDivElement>(null);
@@ -208,7 +212,7 @@ export function CategoryField({ id, value, onChange }: { id: string; value: stri
 
   return (
     <div className="picker" ref={wrap}>
-      <button id={id} ref={button} type="button" className={`input-wrap select-btn${open ? " open" : ""}`}
+      <button id={id} ref={button} type="button" className={`input-wrap select-btn${open ? " open" : ""}${check ? " check" : ""}`}
               aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
               onClick={() => (open ? setOpen(false) : show())}
               onKeyDown={(e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); show(); } }}>
