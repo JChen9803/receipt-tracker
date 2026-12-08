@@ -39,8 +39,9 @@ export function relativeDay(iso: string | null): string {
   });
 }
 
-export function longDate(iso: string): string {
-  return localDay(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+/** "Tuesday, December 8, 2026". */
+export function fullDate(iso: string): string {
+  return localDay(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 }
 
 /** Months are "YYYY-MM". */

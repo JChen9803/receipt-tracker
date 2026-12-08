@@ -1,10 +1,9 @@
-import { IconChevronLeft, IconPlus, IconX } from "@tabler/icons-react";
+import { IconBuildingStore, IconChevronLeft, IconPlus, IconX } from "@tabler/icons-react";
 import { type FormEvent, type ReactNode, useLayoutEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { CATEGORIES } from "../../../shared/types.ts";
 import { api } from "../api.ts";
 import { useApp } from "../appState.tsx";
-import { categoryColor } from "../categories.tsx";
+import { CategoryField, DateField } from "../components/Pickers.tsx";
 import { useFlash } from "../flash.tsx";
 import { money, todayIso } from "../format.ts";
 
@@ -73,24 +72,22 @@ export default function NewReceiptPage() {
       <section className="card manual-card">
         <form id="manual-form" className="fields" onSubmit={onSave}>
           <Field id="m-merchant" label="Merchant">
+            <IconBuildingStore size={17} className="field-icon" aria-hidden="true" />
             <input id="m-merchant" value={values.merchant} onChange={(e) => set("merchant")(e.target.value)}
                    autoComplete="off" required autoFocus maxLength={200} placeholder="Where you shopped" />
           </Field>
           <div className="field-pair">
-            <Field id="m-date" label="Date">
-              <input id="m-date" type="date" value={values.date} onChange={(e) => set("date")(e.target.value)} required />
+            <Field id="m-date" label="Date" bare>
+              <DateField id="m-date" value={values.date} onChange={set("date")} required />
             </Field>
             <Field id="m-total" label="Total (USD)">
+              <span className="field-icon prefix" aria-hidden="true">$</span>
               <input id="m-total" inputMode="decimal" value={values.total} onChange={(e) => set("total")(e.target.value)}
                      autoComplete="off" required placeholder="0.00" />
             </Field>
           </div>
-          <Field id="m-category" label="Category">
-            <span className="dot" style={{ background: values.category ? categoryColor(values.category) : "var(--line-strong)" }} aria-hidden="true" />
-            <select id="m-category" value={values.category} onChange={(e) => set("category")(e.target.value)}>
-              <option value="">Auto (based on the merchant)</option>
-              {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-            </select>
+          <Field id="m-category" label="Category" bare>
+            <CategoryField id="m-category" value={values.category} onChange={set("category")} />
           </Field>
 
           <div className="field">
@@ -139,11 +136,12 @@ export default function NewReceiptPage() {
   );
 }
 
-function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+/** A label over an input box; `bare` is for pickers that draw their own box. */
+function Field({ id, label, bare, children }: { id: string; label: string; bare?: boolean; children: ReactNode }) {
   return (
     <div className="field">
       <div className="field-label"><label htmlFor={id}>{label}</label></div>
-      <div className="input-wrap">{children}</div>
+      {bare ? children : <div className="input-wrap">{children}</div>}
     </div>
   );
 }

@@ -1,12 +1,13 @@
-import { IconAlertTriangle, IconChevronLeft, IconTrash } from "@tabler/icons-react";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { IconAlertTriangle, IconBuildingStore, IconChevronLeft, IconTrash } from "@tabler/icons-react";
+import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { CATEGORIES, type Receipt, type ReviewField } from "../../../shared/types.ts";
+import { type Receipt, type ReviewField } from "../../../shared/types.ts";
 import { api, ApiRequestError } from "../api.ts";
 import { useApp } from "../appState.tsx";
-import { categoryColor } from "../categories.tsx";
+import { categoryColor, categoryIcon } from "../categories.tsx";
+import { CategoryField, DateField } from "../components/Pickers.tsx";
 import { useFlash } from "../flash.tsx";
-import { longDate, money } from "../format.ts";
+import { fullDate, money } from "../format.ts";
 import { PrivateImage } from "../components/PrivateImage.tsx";
 import NotFound from "./NotFound.tsx";
 
@@ -102,6 +103,7 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
   }
 
   const visibleItems = showAllItems ? r.items : r.items.slice(0, ITEMS_PREVIEW);
+  const CategoryIcon = categoryIcon(values.category);
 
   return (
     <>
@@ -125,13 +127,17 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
         )}
 
         <section className="card">
-          <div className="summary">
-            {image && <PrivateImage key={image} className="thumb" compact src={image} alt="Receipt photo, tap to enlarge" />}
-            <div style={{ minWidth: 0 }}>
-              <div className="row-title">{values.merchant || "Unknown merchant"}</div>
+          {/* A banner in the category's color with a torn-receipt bottom edge; it follows the form as you edit. */}
+          <div className="summary receipt-banner" style={{ "--cat": categoryColor(values.category) } as CSSProperties}>
+            <div className="receipt-banner-main">
+              <div className="receipt-banner-top">
+                <span className="receipt-banner-merchant">{values.merchant || "Unknown merchant"}</span>
+                <span className="receipt-banner-pill"><CategoryIcon size={14} aria-hidden="true" />{values.category}</span>
+              </div>
               <div className="summary-total num">{values.total && Number.isFinite(Number(values.total)) ? money(Number(values.total), r.currency) : "–"}</div>
-              <div className="faint">{values.date ? longDate(values.date) : "No date"}</div>
+              <div className="receipt-banner-date">{values.date ? fullDate(values.date) : "No date"}</div>
             </div>
+            {image && <PrivateImage key={image} className="thumb" compact src={image} alt="Receipt photo, tap to enlarge" />}
           </div>
 
           {!confirmed && checkCount > 0 && (
@@ -143,19 +149,18 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
 
           <form id="receipt-form" className="fields" onSubmit={onSave}>
             <Field id="f-merchant" label="Merchant" check={needsCheck("merchant")} missing={isMissing("merchant")}>
+              <IconBuildingStore size={17} className="field-icon" aria-hidden="true" />
               <input id="f-merchant" value={values.merchant} onChange={(e) => set("merchant")(e.target.value)} autoComplete="off" />
             </Field>
-            <Field id="f-date" label="Date" check={needsCheck("date")} missing={isMissing("date")}>
-              <input id="f-date" type="date" value={values.date} onChange={(e) => set("date")(e.target.value)} />
+            <Field id="f-date" label="Date" check={needsCheck("date")} missing={isMissing("date")} bare>
+              <DateField id="f-date" value={values.date} onChange={set("date")} check={needsCheck("date")} />
             </Field>
             <Field id="f-total" label={`Total (${r.currency})`} check={needsCheck("total")} missing={isMissing("total")}>
+              <span className="field-icon prefix" aria-hidden="true">{r.currency === "USD" ? "$" : r.currency}</span>
               <input id="f-total" inputMode="decimal" value={values.total} onChange={(e) => set("total")(e.target.value)} autoComplete="off" />
             </Field>
-            <Field id="f-category" label="Category" check={needsCheck("category")}>
-              <span className="dot" style={{ background: categoryColor(values.category) }} aria-hidden="true" />
-              <select id="f-category" value={values.category} onChange={(e) => set("category")(e.target.value)}>
-                {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-              </select>
+            <Field id="f-category" label="Category" check={needsCheck("category")} bare>
+              <CategoryField id="f-category" value={values.category} onChange={set("category")} auto={false} check={needsCheck("category")} />
             </Field>
           </form>
 
@@ -193,7 +198,10 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
   );
 }
 
-function Field({ id, label, check, missing, children }: { id: string; label: string; check: boolean; missing?: boolean; children: ReactNode }) {
+/** A label (with a Check or Missing note) over an input box; `bare` is for pickers that draw their own box. */
+function Field({ id, label, check, missing, bare, children }: {
+  id: string; label: string; check: boolean; missing?: boolean; bare?: boolean; children: ReactNode;
+}) {
   return (
     <div className="field">
       <div className="field-label">
@@ -201,7 +209,7 @@ function Field({ id, label, check, missing, children }: { id: string; label: str
         {check ? <span className="field-note check"><IconAlertTriangle size={12} aria-hidden="true" />Check</span>
           : missing ? <span className="field-note missing">Missing</span> : null}
       </div>
-      <div className={`input-wrap${check ? " check" : ""}`}>{children}</div>
+      {bare ? children : <div className={`input-wrap${check ? " check" : ""}`}>{children}</div>}
     </div>
   );
 }
