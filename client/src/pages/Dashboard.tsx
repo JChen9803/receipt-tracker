@@ -95,7 +95,7 @@ export default function Dashboard() {
         <span key={month} className={direction ? `slide-${direction}` : undefined}>{monthName(month)}</span>
       </span>
       <button type="button" className="icon-btn plain" aria-label="Next Month" disabled={month >= thisMonth}
-              style={{ visibility: month >= thisMonth ? "hidden" : "visible" }} onClick={() => setMonth(addMonths(month, 1))}>
+              onClick={() => setMonth(addMonths(month, 1))}>
         <IconChevronRight size={16} />
       </button>
     </div>
