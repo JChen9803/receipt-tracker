@@ -123,12 +123,18 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
       {/* One card: the colored banner across the top, then the photo beside the details, so they read as one receipt. */}
       <section className={`card receipt-card${image ? "" : " no-photo"}`}>
         <div className="receipt-banner" style={{ "--cat": categoryColor(values.category) } as CSSProperties}>
-          <div className="receipt-banner-top">
-            <span className="receipt-banner-merchant">{values.merchant || "Unknown merchant"}</span>
-            <span className="receipt-banner-pill"><CategoryIcon size={14} aria-hidden="true" />{values.category}</span>
+          {/* Like an invoice header: who and when on the left, the total on the right (stacked on phones). */}
+          <div className="receipt-banner-info">
+            <div className="receipt-banner-merchant">{values.merchant || "Unknown merchant"}</div>
+            <div className="receipt-banner-meta">
+              <span className="receipt-banner-date">{values.date ? fullDate(values.date) : "No date"}</span>
+              <span className="receipt-banner-pill"><CategoryIcon size={14} aria-hidden="true" />{values.category}</span>
+            </div>
           </div>
-          <div className="summary-total num">{values.total && Number.isFinite(Number(values.total)) ? money(Number(values.total), r.currency) : "–"}</div>
-          <div className="receipt-banner-date">{values.date ? fullDate(values.date) : "No date"}</div>
+          <div className="receipt-banner-amount">
+            <div className="receipt-banner-label">Total</div>
+            <div className="summary-total num">{values.total && Number.isFinite(Number(values.total)) ? money(Number(values.total), r.currency) : "–"}</div>
+          </div>
         </div>
 
         <div className="receipt-body">
