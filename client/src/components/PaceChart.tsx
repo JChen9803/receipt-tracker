@@ -133,9 +133,17 @@ export function PaceChart({ now, then, range, before, today, names, ticks }: {
             {hasThen && <polyline className="pace-then" points={line(thenTotals)} />}
             <polygon className="pace-area" points={`${x(0)},${y(0)} ${line(nowTotals)} ${x(todayAt)},${y(0)}`} />
             {/* pathLength lets the CSS draw the line in from the left, whatever its real length. */}
-            <polyline key={`${range.start}-${size.w}`} className="pace-now" pathLength={1} points={line(nowTotals)} />
+            <g key={`${range.start}-${size.w}`}>
+              <polyline className="pace-halo" points={line(nowTotals)} />
+              <polyline className="pace-now thick" pathLength={1} points={line(nowTotals)} />
+            </g>
             {hasThen && <circle className="pace-dot then" cx={x(todayAt)} cy={y(thenSameDay)} r={3.5} />}
-            <circle className="pace-dot" cx={x(todayAt)} cy={y(soFar)} r={5} />
+            <g className="pace-today">
+              <circle className="pace-pulse" cx={x(todayAt)} cy={y(soFar)} r={5} />
+              <circle className="pace-dot" cx={x(todayAt)} cy={y(soFar)} r={5.5} />
+              <text className="pace-today-label" x={x(todayAt) < pad.left + w - 70 ? x(todayAt) + 10 : x(todayAt) - 10} y={y(soFar) - 8}
+                    textAnchor={x(todayAt) < pad.left + w - 70 ? "start" : "end"}>Today · {moneyShort(soFar)}</text>
+            </g>
             {hover !== null && (
               <g className="pace-hover">
                 <line x1={x(hover)} x2={x(hover)} y1={pad.top} y2={pad.top + h} />
@@ -163,7 +171,7 @@ export function PaceChart({ now, then, range, before, today, names, ticks }: {
             </div>
           </>
         ) : <div>Nothing to compare with in {names.thenText}.</div>}
-        <div className="pace-swatch"><i aria-hidden="true" />{names.now}</div>
+        <div className="pace-swatch"><i className="now" aria-hidden="true" />{names.now}</div>
         {hasThen && <div className="pace-swatch"><i className="then" aria-hidden="true" />{names.then}</div>}
       </div>
     </div>
@@ -173,10 +181,18 @@ export function PaceChart({ now, then, range, before, today, names, ticks }: {
 /**
  * Spending pace month by month: one line per month, each adding up that month's spending from the 1st to the 31st on
  * the same axis, so you can see which months ran hot early and how this one compares. This month is the solid accent
- * line (stopping at today); earlier months are gray, fainter the older they are. The key lists each month's total;
+ * line (thicker, with a halo, a pulsing dot at today and its name beside it); earlier months each have their own color
+ * (the same color for the same month every year) and are fainter the older they are. The key lists each month's total;
  * pointing at one picks out its line. Hover or drag across the chart to read every month on that day.
  * `months` are "YYYY-MM", oldest first; `days` are the per-day totals for all of them.
  */
+/** One color per month of the year, January first, none of them the accent blue this month is drawn in. */
+const MONTH_COLORS = [
+  "#e5484d", "#f76b15", "#e2a336", "#7cb518", "#30a46c", "#12a594",
+  "#05a2c2", "#8e4ec6", "#d6409f", "#ad7f58", "#ab4aba", "#9a9b3c",
+];
+const monthColor = (month: string) => MONTH_COLORS[Number(month.slice(5, 7)) - 1];
+
 export function MonthPace({ days, months, today }: { days: SummaryRow[]; months: string[]; today: string }) {
   const plot = useRef<HTMLDivElement>(null);
   const size = useSize(plot);
@@ -189,10 +205,11 @@ export function MonthPace({ days, months, today }: { days: SummaryRow[]; months:
     const { start, end } = monthRange(month);
     const length = month === thisMonth ? Number(today.slice(8, 10)) : daysBetween(start, end) + 1;
     const totals = runningTotals(days, start, Math.max(length, 1));
-    return { month, totals, total: totals[totals.length - 1], current: month === thisMonth, fade: 0.6 };
+    const current = month === thisMonth;
+    return { month, totals, total: totals[totals.length - 1], current, color: current ? "var(--accent)" : monthColor(month), fade: 0.8 };
   }).filter((l) => l.current || l.total > 0);
-  // Older months fade out: the month before this one is the strongest gray.
-  lines.forEach((l, i) => { l.fade = lines.length > 1 ? 0.22 + 0.5 * (i / (lines.length - 1)) : 0.6; });
+  // Older months fade out a little: the month before this one is the strongest.
+  lines.forEach((l, i) => { l.fade = lines.length > 1 ? 0.4 + 0.45 * (i / (lines.length - 1)) : 0.8; });
   const current = lines.find((l) => l.current);
 
   const w = Math.max(size.w - PAD.left - PAD.right, 1);
@@ -228,18 +245,32 @@ export function MonthPace({ days, months, today }: { days: SummaryRow[]; months:
             ))}
             {current && <polygon className="pace-area" points={`${x(0)},${y(0)} ${line(current.totals)} ${x(current.totals.length - 1)},${y(0)}`} />}
             {order.map((l) => l.current ? (
-              <polyline key={`${l.month}-${size.w}`} className="pace-now" pathLength={1} points={line(l.totals)}
-                        style={picked && picked !== l.month ? { opacity: 0.35 } : undefined} />
+              <g key={`${l.month}-${size.w}`} style={picked ? { opacity: 0.35 } : undefined} className="pace-current">
+                <polyline className="pace-halo" points={line(l.totals)} />
+                <polyline className="pace-now thick" pathLength={1} points={line(l.totals)} />
+              </g>
             ) : (
               <polyline key={l.month} className={`pace-month${picked === l.month ? " picked" : ""}`} points={line(l.totals)}
-                        style={{ opacity: picked ? (picked === l.month ? 1 : 0.12) : l.fade }} />
+                        style={{ stroke: l.color, opacity: picked ? (picked === l.month ? 1 : 0.1) : l.fade }} />
             ))}
-            {current && <circle className="pace-dot" cx={x(current.totals.length - 1)} cy={y(current.total)} r={5} />}
+            {current && (() => {
+              const cx = x(current.totals.length - 1), cy = y(current.total);
+              const right = cx < PAD.left + w - 70; // name to the right of the dot, unless it's near the edge
+              return (
+                <g className="pace-today">
+                  <circle className="pace-pulse" cx={cx} cy={cy} r={5} />
+                  <circle className="pace-dot" cx={cx} cy={cy} r={5.5} />
+                  <text className="pace-today-label" x={right ? cx + 10 : cx - 10} y={cy - 8} textAnchor={right ? "start" : "end"}>
+                    {name(current.month)} · {moneyShort(current.total)}
+                  </text>
+                </g>
+              );
+            })()}
             {hover !== null && (
               <g className="pace-hover">
                 <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + h} />
                 {atHover.map((l) => (
-                  <circle key={l.month} className={`pace-dot${l.current ? "" : " then"}`} cx={x(hover)} cy={y(l.totals[hover])} r={l.current ? 4.5 : 3} />
+                  <circle key={l.month} className="pace-dot" style={{ fill: l.color }} cx={x(hover)} cy={y(l.totals[hover])} r={l.current ? 4.5 : 3} />
                 ))}
               </g>
             )}
@@ -250,7 +281,7 @@ export function MonthPace({ days, months, today }: { days: SummaryRow[]; months:
             <div className="faint">By day {hover + 1}</div>
             {atHover.map((l) => (
               <div key={l.month} className="pace-tip-row">
-                <span>{name(l.month)}</span>{l.current || picked === l.month ? <strong>{money(l.totals[hover])}</strong> : <span>{money(l.totals[hover])}</span>}
+                <span><i className="pace-tip-dot" style={{ background: l.color }} aria-hidden="true" />{name(l.month)}</span>{l.current || picked === l.month ? <strong>{money(l.totals[hover])}</strong> : <span>{money(l.totals[hover])}</span>}
               </div>
             ))}
           </div>
@@ -263,7 +294,7 @@ export function MonthPace({ days, months, today }: { days: SummaryRow[]; months:
           {[...lines].reverse().map((l) => (
             <li key={l.month} className={picked === l.month ? "picked" : ""}
                 onPointerEnter={() => setPicked(l.current ? null : l.month)} onClick={() => setPicked(picked === l.month || l.current ? null : l.month)}>
-              <i className={l.current ? "" : "then"} style={l.current ? undefined : { opacity: picked === l.month ? 1 : l.fade }} aria-hidden="true" />
+              <i className={l.current ? "current" : ""} style={{ borderTopColor: l.color, opacity: l.current || picked === l.month ? 1 : l.fade }} aria-hidden="true" />
               <span>{name(l.month)}</span>
               <span className="num">{money(l.total)}</span>
             </li>
