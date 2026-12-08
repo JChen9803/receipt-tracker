@@ -140,7 +140,9 @@ a.merchant-row:hover { background: var(--fill); text-decoration: none; }
 .month-label .slide-next { animation: slide-from-right 0.32s var(--ease-out); }
 .month-label .slide-prev { animation: slide-from-left 0.32s var(--ease-out); }
 .month-switch .icon-btn { width: 28px; height: 28px; border-radius: 99px; color: var(--accent); }
-.month-switch .icon-btn:hover { background: var(--accent-bg); color: var(--accent); }
+.month-switch .icon-btn:hover:not(:disabled) { background: var(--accent-bg); color: var(--accent); }
+/* Next Month on the current month: grayed out instead of hidden, so the picker keeps its shape. */
+.month-switch .icon-btn:disabled { color: var(--text-3); opacity: 0.45; cursor: default; background: transparent; }
 
 /* ---------- charts ---------- */
 /* The chart's ‹ Jul – Dec › scroller, in its card title. */
