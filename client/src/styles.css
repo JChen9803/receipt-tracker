@@ -422,6 +422,7 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
   .phone-only { display: revert !important; }
   .page-head { margin-bottom: 14px; }
   .timeline { --tl-gutter: 24px; --tl-dot: 14px; }
+  .input-wrap .picker-toggle { display: none; } /* tapping the field opens the calendar; the arrow only crowds the date */
   .tl-title h2 { font-size: 20px; }
   .tl-total { font-size: 16px; }
   .tabbar { display: flex; position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; justify-content: space-around;
@@ -640,7 +641,45 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .manual-card { max-width: 560px; }
 .manual-card .fields { margin-top: 0; grid-template-columns: minmax(0, 1fr); }
 .field-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-.manual-card .input-wrap { min-width: 0; }
+.manual-card .input-wrap { min-width: 0; height: 42px; background: var(--fill); border-color: transparent;
+                          transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s; }
+.manual-card .input-wrap:hover { border-color: var(--line-strong); }
+.manual-card .input-wrap:focus-within, .manual-card .input-wrap.open { background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+.manual-card .input-wrap.check { background: var(--warn-bg); border-color: var(--warn-line); }
+.field-icon { flex: none; color: var(--text-3); transition: color 0.15s; }
+.input-wrap:focus-within .field-icon, .input-wrap.open .field-icon { color: var(--accent); }
+.field-icon.prefix { font-weight: 600; width: 10px; text-align: center; }
+
+/* Date and category pickers (components/Pickers.tsx), drawn by the app instead of the browser. */
+.picker { position: relative; min-width: 0; }
+.picker-toggle { display: flex; padding: 2px; margin-right: -4px; border: 0; background: none; color: var(--text-3); cursor: pointer; border-radius: 6px; }
+.picker-toggle:hover { color: var(--accent); }
+.select-btn { width: 100%; padding-left: 8px; color: var(--text); text-align: left; cursor: pointer; }
+.select-btn .option-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.popover { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; background: var(--surface); border: 1px solid var(--line-strong);
+           border-radius: var(--radius-lg); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16); animation: menu-in 0.14s ease-out; }
+.calendar { width: 280px; padding: 10px; }
+.calendar-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; font-size: 14px; font-weight: 600; }
+.calendar-head .icon-btn { width: 30px; height: 30px; border-radius: 99px; color: var(--accent); }
+.calendar-head .icon-btn:hover { background: var(--accent-bg); }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.calendar-weekday { padding: 4px 0; text-align: center; font-size: 11px; font-weight: 500; color: var(--text-3); }
+.calendar-day { height: 34px; border: 0; border-radius: var(--radius); background: none; color: var(--text); font-size: 13px;
+                font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 0.12s; }
+.calendar-day:hover { background: var(--fill); }
+.calendar-day.outside { color: var(--text-3); }
+.calendar-day.today { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); font-weight: 600; }
+.calendar-day.selected { background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: none; }
+.calendar-foot { display: flex; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.calendar-foot .chip { cursor: pointer; font-weight: 500; }
+.calendar-foot .chip:hover { background: var(--accent-bg); color: var(--accent); }
+.options { right: 0; max-height: 320px; overflow-y: auto; padding: 5px; outline: none; }
+.option { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius); font-size: 14px; cursor: pointer; }
+.option.active { background: var(--fill); }
+.option[aria-selected="true"] { font-weight: 500; }
+.option .option-name { flex: 1; min-width: 0; }
+.option-check { flex: none; color: var(--accent); }
+.auto-tile { width: 26px; height: 26px; background: var(--accent-bg); color: var(--accent); }
 .item-rows { display: grid; gap: 6px; }
 .item-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px 34px; gap: 6px; align-items: center; }
 .item-row .input-wrap { height: 36px; padding: 0 10px; }
