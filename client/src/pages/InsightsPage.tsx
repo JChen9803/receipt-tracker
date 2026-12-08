@@ -6,7 +6,7 @@ import { useApp } from "../appState.tsx";
 import { BillsToggle, useIncludeBills } from "../bills.tsx";
 import { CategoryTile, categoryColor } from "../categories.tsx";
 import { type MonthBar, MonthlyBars, RankedBars, useReorder } from "../components/Charts.tsx";
-import { PaceChart } from "../components/PaceChart.tsx";
+import { MonthPace, PaceChart } from "../components/PaceChart.tsx";
 import { ReceiptRows } from "../components/ReceiptRows.tsx";
 import { addMonths, currentMonth, money, monthName, monthRange, monthlySeries, todayIso } from "../format.ts";
 import { useAsync } from "../useAsync.ts";
@@ -18,6 +18,18 @@ const RANGES = [
   { key: "12", label: "12 Months", months: 12 },
 ] as const;
 
+type ChartStyle = "pace" | "bars";
+const CHART_KEY = "insights-chart";
+
+/** Pace or Bars for the main Insights chart, remembered in this browser. Pace unless you've picked Bars. */
+function useChartStyle(): [ChartStyle, (style: ChartStyle) => void] {
+  const [style, setStyle] = useState<ChartStyle>(() => (localStorage.getItem(CHART_KEY) === "bars" ? "bars" : "pace"));
+  return [style, (next) => {
+    setStyle(next);
+    localStorage.setItem(CHART_KEY, next);
+  }];
+}
+
 interface InsightsData {
   trend: MonthBar[];
   categories: SummaryRow[];
@@ -28,7 +40,7 @@ interface InsightsData {
   previousMerchants: SummaryRow[];
   biggest: Receipt[];
   items: SummaryRow[];
-  /** Spending per day in the range and in the period before it, for the pace chart (1 and 3 months only). */
+  /** Spending per day in the range, and (for 1 month) in the month before, for the pace chart. */
   days: SummaryRow[];
   previousDays: SummaryRow[];
 }
@@ -43,8 +55,8 @@ export default function InsightsPage() {
   const startMonth = addMonths(end, -(range.months - 1));
   const span = { start: monthRange(startMonth).start, end: monthRange(end).end };
   const before = { start: monthRange(addMonths(startMonth, -range.months)).start, end: monthRange(addMonths(startMonth, -1)).end };
-  // Short ranges show the spending pace instead of a few lonely monthly bars.
-  const pace = range.months <= 3;
+  const [chart, setChart] = useChartStyle();
+  const pace = chart === "pace";
 
   const { data, error } = useAsync<InsightsData>(async () => {
     const [byMonth, categories, merchants, previous, previousMerchants, biggest, items, days, previousDays] = await Promise.all([
@@ -53,8 +65,9 @@ export default function InsightsPage() {
       // Rent and utilities come every month, so they're never "one-time", whatever the bills toggle says.
       api.listReceipts({ ...span, sort: "highest", limit: 5 }, false),
       api.summary("item", span, bills),
-      pace ? api.summary("day", span, bills) : [],
-      pace ? api.summary("day", before, bills) : [],
+      // Daily totals for the pace chart; loaded whichever chart is showing, so switching is instant.
+      api.summary("day", span, bills),
+      range.months === 1 ? api.summary("day", before, bills) : [],
     ]);
     return { trend: monthlySeries(startMonth, range.months, byMonth), categories, merchants, previous, previousMerchants, biggest, items, days, previousDays };
   }, [range.key, version, bills]);
@@ -63,6 +76,7 @@ export default function InsightsPage() {
   const activeMonths = data?.trend.filter((m) => m.total > 0).length ?? 0;
   const oneMonth = range.months === 1;
   const daysSoFar = Number(todayIso().slice(8, 10));
+  const lastMonthName = monthName(addMonths(end, -1), "long").split(" ")[0];
 
   return (
     <>
@@ -92,13 +106,21 @@ export default function InsightsPage() {
 
         <div className="grid-chart">
           <section className="card fill-card">
-            <div className="card-head"><h2>{pace ? "Spending Pace" : "Spending by Month"}</h2></div>
-            {data && (pace
+            <div className="card-head">
+              <h2>{pace ? "Spending Pace" : "Spending by Month"}</h2>
+              <div className="chips chart-toggle" role="group" aria-label="Chart Style">
+                {(["pace", "bars"] as const).map((k) => (
+                  <button key={k} type="button" className={`chip${chart === k ? " active" : ""}`} aria-pressed={chart === k} onClick={() => setChart(k)}>
+                    {k === "pace" ? "Pace" : "Bars"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {data && (pace && !oneMonth
+              ? <MonthPace days={data.days} months={data.trend.map((m) => m.label)} today={todayIso()} />
+              : pace
               ? <PaceChart now={data.days} then={data.previousDays} range={span} before={before} today={todayIso()}
-                           ticks={oneMonth ? "weeks" : "months"}
-                           names={oneMonth
-                             ? { now: "This Month", then: monthName(addMonths(end, -1), "long").split(" ")[0], thenText: monthName(addMonths(end, -1), "long").split(" ")[0], soFar: "so far this month" }
-                             : { now: `These ${range.months} Months`, then: `Previous ${range.months} Months`, thenText: `the previous ${range.months} months`, soFar: `so far in these ${range.months} months` }} />
+                           ticks="weeks" names={{ now: "This Month", then: lastMonthName, thenText: lastMonthName, soFar: "so far this month" }} />
               : <MonthlyBars rows={data.trend} highlight={end} onSelect={(m) => navigate(m === end ? "/" : `/?month=${m}`)} />)}
           </section>
           <section className="card">
@@ -125,7 +147,7 @@ export default function InsightsPage() {
             {data && <FrequentItems rows={data.items} />}
           </section>
         </div>
-        <p className="faint">Only receipts with a date and total are counted{bills ? "" : ", and bills (rent and utilities) are left out"}.{bills ? " Rent and utilities are never counted as one-time purchases." : ""}{pace ? " The dashed line is the same days in the period before." : " Click a month to open it on the Dashboard."}</p>
+        <p className="faint">Only receipts with a date and total are counted{bills ? "" : ", and bills (rent and utilities) are left out"}.{bills ? " Rent and utilities are never counted as one-time purchases." : ""}{!pace ? " Click a month to open it on the Dashboard." : oneMonth ? " The dashed line is the same days last month." : " Each line adds up one month day by day; point at a month to pick out its line."}</p>
       </div>
     </>
   );

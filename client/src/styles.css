@@ -553,6 +553,20 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .pace-swatch { display: flex; align-items: center; gap: 7px; }
 .pace-swatch i { width: 16px; flex: none; border-top: 2.5px solid var(--accent); }
 .pace-swatch i.then { border-top: 1.75px dashed var(--text-3); }
+/* One line per month (3, 6 and 12 months): earlier months in gray; the key's rows pick a line out. */
+.pace-month { fill: none; stroke: var(--text-2); stroke-width: 1.5; stroke-linejoin: round; transition: opacity 0.2s;
+              animation: fade-in 0.6s backwards; }
+.pace-month.picked { stroke: var(--text); stroke-width: 2.25; }
+.pace-now { transition: opacity 0.2s; }
+.pace-months { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.pace-months li { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 7px; padding: 2px 6px; margin: 0 -6px;
+                  border-radius: 6px; cursor: default; }
+.pace-months li.picked { background: var(--fill); color: var(--text); }
+.pace-months li .num { color: var(--text); }
+.pace-months i { border-top: 2.5px solid var(--accent); }
+.pace-months i.then { border-top: 1.75px solid var(--text-2); }
+.pace-tip-row { display: flex; justify-content: space-between; gap: 14px; }
+.chart-toggle { margin-left: auto; }
 @media (max-width: 760px) {
   .pace { flex-direction: column; gap: 12px; }
   .pace-key { width: auto; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding-left: 0; border-left: 0; }

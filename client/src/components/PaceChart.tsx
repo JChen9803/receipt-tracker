@@ -1,6 +1,6 @@
-import { type PointerEvent, useLayoutEffect, useRef, useState } from "react";
+import { type PointerEvent, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { SummaryRow } from "../../../shared/types.ts";
-import { money, moneyShort } from "../format.ts";
+import { money, moneyShort, monthName, monthRange } from "../format.ts";
 
 /** Whole days between two YYYY-MM-DD dates (b − a), ignoring clocks and daylight saving. */
 const dayNumber = (iso: string) => {
@@ -29,6 +29,38 @@ function niceStep(max: number): number {
   return 100_000;
 }
 
+/** The pixel size of a box, kept up to date as it resizes, so a chart can draw at its real size. */
+function useSize(ref: RefObject<HTMLElement | null>) {
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return size;
+}
+
+/** Room for the money labels on the left and the dates along the bottom. */
+const PAD = { left: 44, right: 12, top: 10, bottom: 24 };
+
+/** Gridlines and money labels for a chart whose top is `max` (a multiple of `step`). */
+function MoneyGrid({ max, step, w, y }: { max: number; step: number; w: number; y: (v: number) => number }) {
+  return (
+    <>
+      {Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step).map((v) => (
+        <g key={v}>
+          <line className={v === 0 ? "pace-axis" : "pace-grid"} x1={PAD.left} x2={PAD.left + w} y1={y(v)} y2={y(v)} />
+          <text x={PAD.left - 8} y={y(v) + 4} textAnchor="end">{moneyShort(v)}</text>
+        </g>
+      ))}
+    </>
+  );
+}
+
 export interface PaceRange {
   start: string; // first day, YYYY-MM-DD
   end: string; // last day
@@ -46,18 +78,8 @@ export function PaceChart({ now, then, range, before, today, names, ticks }: {
   names: { now: string; then: string; thenText: string; soFar: string }; ticks: "weeks" | "months";
 }) {
   const plot = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const size = useSize(plot);
   const [hover, setHover] = useState<number | null>(null);
-
-  useLayoutEffect(() => {
-    const el = plot.current;
-    if (!el) return;
-    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
 
   const length = daysBetween(range.start, range.end) + 1;
   const thenLength = daysBetween(before.start, before.end) + 1;
@@ -70,8 +92,7 @@ export function PaceChart({ now, then, range, before, today, names, ticks }: {
   const thenSameDay = thenTotals[Math.min(todayAt, thenLength - 1)];
   const diff = Math.round((soFar - thenSameDay) * 100) / 100;
 
-  // Layout: money labels on the left, dates along the bottom.
-  const pad = { left: 44, right: 12, top: 10, bottom: 24 };
+  const pad = PAD;
   const w = Math.max(size.w - pad.left - pad.right, 1);
   const h = Math.max(size.h - pad.top - pad.bottom, 1);
   const top = Math.max(soFar, hasThen ? thenTotals[thenLength - 1] : 0, 1);
@@ -81,7 +102,6 @@ export function PaceChart({ now, then, range, before, today, names, ticks }: {
   const y = (v: number) => pad.top + h - (v / max) * h;
   const line = (values: number[]) => values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
 
-  const gridlines = Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step);
   const tickDays: number[] = [];
   for (let i = 0; i < length; i++) {
     const date = addDays(range.start, i);
@@ -104,12 +124,7 @@ export function PaceChart({ now, then, range, before, today, names, ticks }: {
         {size.w > 0 && (
           <svg width={size.w} height={size.h} role="img" aria-label={label}
                onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}>
-            {gridlines.map((v) => (
-              <g key={v}>
-                <line className={v === 0 ? "pace-axis" : "pace-grid"} x1={pad.left} x2={pad.left + w} y1={y(v)} y2={y(v)} />
-                <text x={pad.left - 8} y={y(v) + 4} textAnchor="end">{moneyShort(v)}</text>
-              </g>
-            ))}
+            <MoneyGrid max={max} step={step} w={w} y={y} />
             {tickDays.map((i) => (
               <text key={i} x={x(i)} y={pad.top + h + 17} textAnchor={i === 0 ? "start" : "middle"}>
                 {shortDate(addDays(range.start, i), ticks === "weeks")}
@@ -150,6 +165,110 @@ export function PaceChart({ now, then, range, before, today, names, ticks }: {
         ) : <div>Nothing to compare with in {names.thenText}.</div>}
         <div className="pace-swatch"><i aria-hidden="true" />{names.now}</div>
         {hasThen && <div className="pace-swatch"><i className="then" aria-hidden="true" />{names.then}</div>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Spending pace month by month: one line per month, each adding up that month's spending from the 1st to the 31st on
+ * the same axis, so you can see which months ran hot early and how this one compares. This month is the solid accent
+ * line (stopping at today); earlier months are gray, fainter the older they are. The key lists each month's total;
+ * pointing at one picks out its line. Hover or drag across the chart to read every month on that day.
+ * `months` are "YYYY-MM", oldest first; `days` are the per-day totals for all of them.
+ */
+export function MonthPace({ days, months, today }: { days: SummaryRow[]; months: string[]; today: string }) {
+  const plot = useRef<HTMLDivElement>(null);
+  const size = useSize(plot);
+  const [hover, setHover] = useState<number | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+
+  const thisMonth = today.slice(0, 7);
+  // Months with no spending (before you started, say) are left out, except this one.
+  const lines = months.map((month) => {
+    const { start, end } = monthRange(month);
+    const length = month === thisMonth ? Number(today.slice(8, 10)) : daysBetween(start, end) + 1;
+    const totals = runningTotals(days, start, Math.max(length, 1));
+    return { month, totals, total: totals[totals.length - 1], current: month === thisMonth, fade: 0.6 };
+  }).filter((l) => l.current || l.total > 0);
+  // Older months fade out: the month before this one is the strongest gray.
+  lines.forEach((l, i) => { l.fade = lines.length > 1 ? 0.22 + 0.5 * (i / (lines.length - 1)) : 0.6; });
+  const current = lines.find((l) => l.current);
+
+  const w = Math.max(size.w - PAD.left - PAD.right, 1);
+  const h = Math.max(size.h - PAD.top - PAD.bottom, 1);
+  const top = Math.max(...lines.map((l) => l.total), 1);
+  const step = niceStep(top);
+  const max = Math.ceil((top * 1.04) / step) * step;
+  const x = (day: number) => PAD.left + (day / 30) * w; // day 0 is the 1st, day 30 the 31st
+  const y = (v: number) => PAD.top + h - (v / max) * h;
+  const line = (values: number[]) => values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+
+  function onMove(e: PointerEvent<SVGSVGElement>) {
+    const box = e.currentTarget.getBoundingClientRect();
+    setHover(Math.min(Math.max(Math.round(((e.clientX - box.left - PAD.left) / w) * 30), 0), 30));
+  }
+
+  const name = (month: string) => monthName(month, "short");
+  const label = `Spending added up day by day for each month from ${monthName(lines[0]?.month ?? thisMonth)} to ${monthName(months[months.length - 1])}${
+    current ? `; ${monthName(current.month)} so far: ${money(current.total)}` : ""}.`;
+  const atHover = hover === null ? [] : [...lines].reverse().filter((l) => hover < l.totals.length);
+  // Draw the picked month last so it sits on top.
+  const order = [...lines].sort((a, b) => Number(a.month === picked) - Number(b.month === picked) || Number(a.current) - Number(b.current));
+
+  return (
+    <div className="pace">
+      <div className="pace-plot" ref={plot}>
+        {size.w > 0 && (
+          <svg width={size.w} height={size.h} role="img" aria-label={label}
+               onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}>
+            <MoneyGrid max={max} step={step} w={w} y={y} />
+            {[0, 7, 14, 21, 28].map((d) => (
+              <text key={d} x={x(d)} y={PAD.top + h + 17} textAnchor={d === 0 ? "start" : "middle"}>{d === 0 ? "Day 1" : d + 1}</text>
+            ))}
+            {current && <polygon className="pace-area" points={`${x(0)},${y(0)} ${line(current.totals)} ${x(current.totals.length - 1)},${y(0)}`} />}
+            {order.map((l) => l.current ? (
+              <polyline key={`${l.month}-${size.w}`} className="pace-now" pathLength={1} points={line(l.totals)}
+                        style={picked && picked !== l.month ? { opacity: 0.35 } : undefined} />
+            ) : (
+              <polyline key={l.month} className={`pace-month${picked === l.month ? " picked" : ""}`} points={line(l.totals)}
+                        style={{ opacity: picked ? (picked === l.month ? 1 : 0.12) : l.fade }} />
+            ))}
+            {current && <circle className="pace-dot" cx={x(current.totals.length - 1)} cy={y(current.total)} r={5} />}
+            {hover !== null && (
+              <g className="pace-hover">
+                <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + h} />
+                {atHover.map((l) => (
+                  <circle key={l.month} className={`pace-dot${l.current ? "" : " then"}`} cx={x(hover)} cy={y(l.totals[hover])} r={l.current ? 4.5 : 3} />
+                ))}
+              </g>
+            )}
+          </svg>
+        )}
+        {hover !== null && atHover.length > 0 && (
+          <div className="pace-tip" style={{ left: Math.min(Math.max(x(hover), 70), size.w - 70) }}>
+            <div className="faint">By day {hover + 1}</div>
+            {atHover.map((l) => (
+              <div key={l.month} className="pace-tip-row">
+                <span>{name(l.month)}</span>{l.current || picked === l.month ? <strong>{money(l.totals[hover])}</strong> : <span>{money(l.totals[hover])}</span>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="pace-key">
+        {current && <div><div className="now num">{money(current.total)}</div>so far in {monthName(current.month, "long").split(" ")[0]}</div>}
+        <ul className="pace-months" aria-label="Months" onPointerLeave={() => setPicked(null)}>
+          {[...lines].reverse().map((l) => (
+            <li key={l.month} className={picked === l.month ? "picked" : ""}
+                onPointerEnter={() => setPicked(l.current ? null : l.month)} onClick={() => setPicked(picked === l.month || l.current ? null : l.month)}>
+              <i className={l.current ? "" : "then"} style={l.current ? undefined : { opacity: picked === l.month ? 1 : l.fade }} aria-hidden="true" />
+              <span>{name(l.month)}</span>
+              <span className="num">{money(l.total)}</span>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );
