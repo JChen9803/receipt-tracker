@@ -6,8 +6,9 @@ import { useApp } from "../appState.tsx";
 import { BillsToggle, useIncludeBills } from "../bills.tsx";
 import { CategoryTile, categoryColor } from "../categories.tsx";
 import { type MonthBar, MonthlyBars, RankedBars, useReorder } from "../components/Charts.tsx";
+import { PaceChart } from "../components/PaceChart.tsx";
 import { ReceiptRows } from "../components/ReceiptRows.tsx";
-import { addMonths, currentMonth, money, monthRange, monthlySeries, todayIso } from "../format.ts";
+import { addMonths, currentMonth, money, monthName, monthRange, monthlySeries, todayIso } from "../format.ts";
 import { useAsync } from "../useAsync.ts";
 
 const RANGES = [
@@ -27,6 +28,9 @@ interface InsightsData {
   previousMerchants: SummaryRow[];
   biggest: Receipt[];
   items: SummaryRow[];
+  /** Spending per day in the range and in the period before it, for the pace chart (1 and 3 months only). */
+  days: SummaryRow[];
+  previousDays: SummaryRow[];
 }
 
 export default function InsightsPage() {
@@ -39,16 +43,20 @@ export default function InsightsPage() {
   const startMonth = addMonths(end, -(range.months - 1));
   const span = { start: monthRange(startMonth).start, end: monthRange(end).end };
   const before = { start: monthRange(addMonths(startMonth, -range.months)).start, end: monthRange(addMonths(startMonth, -1)).end };
+  // Short ranges show the spending pace instead of a few lonely monthly bars.
+  const pace = range.months <= 3;
 
   const { data, error } = useAsync<InsightsData>(async () => {
-    const [byMonth, categories, merchants, previous, previousMerchants, biggest, items] = await Promise.all([
+    const [byMonth, categories, merchants, previous, previousMerchants, biggest, items, days, previousDays] = await Promise.all([
       api.summary("month", span, bills), api.summary("category", span, bills), api.summary("merchant", span, bills),
       api.summary("category", before, bills), api.summary("merchant", before, bills),
       // Rent and utilities come every month, so they're never "one-time", whatever the bills toggle says.
       api.listReceipts({ ...span, sort: "highest", limit: 5 }, false),
       api.summary("item", span, bills),
+      pace ? api.summary("day", span, bills) : [],
+      pace ? api.summary("day", before, bills) : [],
     ]);
-    return { trend: monthlySeries(startMonth, range.months, byMonth), categories, merchants, previous, previousMerchants, biggest, items };
+    return { trend: monthlySeries(startMonth, range.months, byMonth), categories, merchants, previous, previousMerchants, biggest, items, days, previousDays };
   }, [range.key, version, bills]);
 
   const total = data?.trend.reduce((s, m) => s + m.total, 0) ?? 0;
@@ -84,8 +92,14 @@ export default function InsightsPage() {
 
         <div className="grid-chart">
           <section className="card fill-card">
-            <div className="card-head"><h2>Spending by Month</h2></div>
-            {data && <MonthlyBars rows={data.trend} highlight={end} keyBeside={range.months <= 3} onSelect={(m) => navigate(m === end ? "/" : `/?month=${m}`)} />}
+            <div className="card-head"><h2>{pace ? "Spending Pace" : "Spending by Month"}</h2></div>
+            {data && (pace
+              ? <PaceChart now={data.days} then={data.previousDays} range={span} before={before} today={todayIso()}
+                           ticks={oneMonth ? "weeks" : "months"}
+                           names={oneMonth
+                             ? { now: "This Month", then: monthName(addMonths(end, -1), "long").split(" ")[0], thenText: monthName(addMonths(end, -1), "long").split(" ")[0], soFar: "so far this month" }
+                             : { now: `These ${range.months} Months`, then: `Previous ${range.months} Months`, thenText: `the previous ${range.months} months`, soFar: `so far in these ${range.months} months` }} />
+              : <MonthlyBars rows={data.trend} highlight={end} onSelect={(m) => navigate(m === end ? "/" : `/?month=${m}`)} />)}
           </section>
           <section className="card">
             <div className="card-head"><h2>{oneMonth ? "vs Last Month" : `vs Previous ${range.months} Months`}</h2></div>
@@ -111,7 +125,7 @@ export default function InsightsPage() {
             {data && <FrequentItems rows={data.items} />}
           </section>
         </div>
-        <p className="faint">Only receipts with a date and total are counted{bills ? "" : ", and bills (rent and utilities) are left out"}.{bills ? " Rent and utilities are never counted as one-time purchases." : ""} Click a month to open it on the Dashboard.</p>
+        <p className="faint">Only receipts with a date and total are counted{bills ? "" : ", and bills (rent and utilities) are left out"}.{bills ? " Rent and utilities are never counted as one-time purchases." : ""}{pace ? " The dashed line is the same days in the period before." : " Click a month to open it on the Dashboard."}</p>
       </div>
     </>
   );

@@ -154,23 +154,7 @@ a.merchant-row:hover { background: var(--fill); text-decoration: none; }
 /* In a card that's taller than it needs (its neighbour in the row is longer), the bars grow to fill it. */
 .fill-card { display: flex; flex-direction: column; }
 .fill-card .monthly-chart { flex: 1; display: flex; flex-direction: column; }
-.monthly-chart .plot { display: flex; flex-direction: column; min-width: 0; }
-.fill-card .plot { flex: 1; }
 .fill-card .bars { flex: 1; height: auto; min-height: 140px; }
-/* Short ranges: the key sits to the right of the bars instead of under them (under them again on phones). */
-.monthly-chart.beside, .fill-card .monthly-chart.beside { flex-direction: row; display: flex; gap: 24px; }
-.monthly-chart.beside .plot { flex: 1; }
-.monthly-chart.beside .chart-key { flex: none; width: 150px; flex-direction: column; flex-wrap: nowrap; justify-content: center;
-                                   gap: 14px; margin-top: 0; padding-left: 18px; border-left: 1px solid var(--line); font-size: 12px; }
-.monthly-chart.beside .legend { flex-direction: column; gap: 7px; }
-.monthly-chart.beside .chart-key .avg { margin-left: 0; white-space: normal; }
-@media (max-width: 760px) {
-  .monthly-chart.beside, .fill-card .monthly-chart.beside { flex-direction: column; gap: 0; }
-  .monthly-chart.beside .chart-key { width: auto; flex-direction: row; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px;
-                                     margin-top: 10px; padding-left: 0; border-left: 0; font-size: 11px; }
-  .monthly-chart.beside .legend { flex-direction: row; gap: 4px 12px; }
-  .monthly-chart.beside .chart-key .avg { margin-left: auto; white-space: nowrap; }
-}
 .bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
 .bar { width: 100%; max-width: 56px; border-radius: 6px; background: var(--accent-bg); min-height: 3px; transform-origin: bottom;
        transition: height 0.55s var(--ease-out), background-color 0.3s; animation: grow-up 0.6s var(--ease-out) backwards; }
@@ -538,6 +522,40 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Spending pace (1 and 3 months on Insights) ---------- */
+/* The line on the left fills the card; the key sits to its right (under it on phones). */
+.pace { display: flex; gap: 24px; min-height: 200px; }
+.fill-card .pace { flex: 1; }
+.pace-plot { position: relative; flex: 1; min-width: 0; min-height: 180px; }
+.pace-plot svg { position: absolute; inset: 0; display: block; overflow: visible; touch-action: pan-y; }
+.pace-plot text { font-size: 11px; fill: var(--text-3); }
+.pace-grid { stroke: var(--line); }
+.pace-axis { stroke: var(--line-strong); }
+.pace-now { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round;
+            stroke-dasharray: 1; stroke-dashoffset: 0; animation: pace-draw 0.9s var(--ease-out) backwards; }
+@keyframes pace-draw { from { stroke-dashoffset: 1; } }
+.pace-area { fill: var(--accent); opacity: 0.1; animation: fade-in 0.6s 0.4s backwards; }
+.pace-then { fill: none; stroke: var(--text-3); stroke-width: 1.75; stroke-dasharray: 5 4; animation: fade-in 0.6s backwards; }
+.pace-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; animation: fade-in 0.3s 0.8s backwards; }
+.pace-dot.then { fill: var(--text-3); }
+.pace-hover line { stroke: var(--line-strong); }
+.pace-tip { position: absolute; top: 0; transform: translateX(-50%); pointer-events: none; white-space: nowrap; z-index: 2;
+            padding: 5px 8px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line-strong);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14); font-size: 12px; line-height: 1.45; }
+.pace-tip .faint { color: var(--text-3); }
+.pace-key { flex: none; width: 160px; display: flex; flex-direction: column; justify-content: center; gap: 10px;
+            padding-left: 18px; border-left: 1px solid var(--line); font-size: 12px; color: var(--text-2); }
+.pace-key .now { font-size: 22px; font-weight: 600; color: var(--text); letter-spacing: -0.01em; line-height: 1.1; }
+.pace-key .up { color: var(--danger); font-weight: 500; }
+.pace-key .down { color: var(--success); font-weight: 500; }
+.pace-swatch { display: flex; align-items: center; gap: 7px; }
+.pace-swatch i { width: 16px; flex: none; border-top: 2.5px solid var(--accent); }
+.pace-swatch i.then { border-top: 1.75px dashed var(--text-3); }
+@media (max-width: 760px) {
+  .pace { flex-direction: column; gap: 12px; }
+  .pace-key { width: auto; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding-left: 0; border-left: 0; }
 }
 
 /* ---------- Add Receipt menu and manual entry ---------- */

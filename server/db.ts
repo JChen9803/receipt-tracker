@@ -101,6 +101,7 @@ const UPDATABLE = new Set(["merchant", "date", "total", "currency", "category", 
 // Whitelist: never interpolate user input into SQL.
 const GROUP_EXPRS: Record<Exclude<SummaryGroup, "item">, string> = {
   month: "substr(date, 1, 7)",
+  day: "date",
   category: "category",
   merchant: "merchant",
 };
@@ -324,14 +325,14 @@ export class UserReceipts {
     return (this.db.prepare(sql).all(...args) as Row[]).map(toReceipt);
   }
 
-  /** Total, count and average spent, overall (group "none") or per category, merchant or month.
-   * Only receipts with a total count, and month groups also need a date. No limit means every group. */
-  spendBy(group: AskGroup, filters: ReceiptFilters, sort: AskSort, limit?: number): AskRow[] {
-    const { where, args } = this.filterSql({ ...filters, dated: filters.dated || group === "month" });
+  /** Total, count and average spent, overall (group "none") or per category, merchant, month or day.
+   * Only receipts with a total count, and month and day groups also need a date. No limit means every group. */
+  spendBy(group: AskGroup | "day", filters: ReceiptFilters, sort: AskSort, limit?: number): AskRow[] {
+    const { where, args } = this.filterSql({ ...filters, dated: filters.dated || group === "month" || group === "day" });
     const expr = group === "none" ? "'All'" : GROUP_EXPRS[group];
     const order = sort === "lowest" ? "total ASC"
-      : sort === "oldest" && group === "month" ? "label ASC"
-      : sort === "newest" && group === "month" ? "label DESC"
+      : sort === "oldest" && (group === "month" || group === "day") ? "label ASC"
+      : sort === "newest" && (group === "month" || group === "day") ? "label DESC"
       : "total DESC";
     const sql = `SELECT ${expr} AS label, ROUND(SUM(total), 2) AS total, COUNT(*) AS count, ROUND(AVG(total), 2) AS average
                  FROM receipts WHERE total IS NOT NULL AND ${where}
@@ -416,7 +417,7 @@ export class UserReceipts {
   summarize(group: SummaryGroup, start?: string | null, end?: string | null, { bills = true } = {}): SummaryRow[] {
     const filters: ReceiptFilters = { start, end, dated: true, exclude_categories: bills ? null : [...BILL_CATEGORIES] };
     if (group === "item") return this.frequentItems(filters);
-    const rows = this.spendBy(group, filters, group === "month" ? "oldest" : "highest")
+    const rows = this.spendBy(group, filters, group === "month" || group === "day" ? "oldest" : "highest")
       .map(({ label, total, count }) => ({ label, total, count }));
     if (group === "merchant") {
       const categories = this.merchantCategories(filters);
