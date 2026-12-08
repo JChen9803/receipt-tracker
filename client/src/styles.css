@@ -717,3 +717,24 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .item-row .input-wrap { height: 36px; padding: 0 10px; }
 .item-row .price input { text-align: right; font-variant-numeric: tabular-nums; }
 .link-btn.add-item { justify-self: start; color: var(--accent); font-weight: 500; }
+
+/* Receipt page: earlier visits to the same merchant, printed like a long paper receipt (components/MerchantHistory.tsx). */
+.history-roll { --zig: 6px; max-width: 440px; margin-top: 22px; padding: calc(16px + var(--zig)) 20px calc(16px + var(--zig));
+                background: var(--surface); font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, "SF Mono", monospace;
+                -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--zig)) 51% repeat-x,
+                              conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--zig)) 51% repeat-x;
+                mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--zig)) 51% repeat-x,
+                      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--zig)) 51% repeat-x; }
+.history-head { text-align: center; }
+.history-kicker { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-3); }
+.history-merchant { font-family: Inter, system-ui, sans-serif; font-size: 17px; font-weight: 600; }
+.history-rule { margin: 10px 0; border-top: 1.5px dashed var(--line-strong); }
+.history-lines { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.history-line { display: flex; justify-content: space-between; gap: 12px; margin: 0 -6px; padding: 3px 6px; border-radius: 6px;
+                color: var(--text); text-transform: uppercase; font-variant-numeric: tabular-nums; }
+a.history-line:hover { background: var(--fill); text-decoration: none; }
+.history-line.current { color: var(--accent); font-weight: 600; }
+.history-total { display: flex; justify-content: space-between; font-weight: 700; text-transform: uppercase; }
+.history-more { display: block; width: 100%; margin-top: 8px; padding: 2px; border: 0; background: none; font: inherit;
+                color: var(--text-3); text-transform: uppercase; cursor: pointer; }
+.history-more:hover { color: var(--accent); }
