@@ -107,6 +107,12 @@ export interface ReceiptUpdate {
   category: string;
 }
 
+/** Body for POST /api/receipts/manual: a receipt typed in by hand, no photo.
+ * An empty category means "pick one from the merchant". */
+export interface ManualReceipt extends ReceiptUpdate {
+  items: { name: string; price: string }[];
+}
+
 // ---------- users and sign-in ----------
 
 /** admin: can add users. user: a normal account. Everyone only sees their own receipts. */

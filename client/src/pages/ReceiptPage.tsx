@@ -117,11 +117,12 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
         </button>
       </div>
 
-      <div className="review">
-        <div className="receipt-image">
-          {image ? <PrivateImage key={image} src={image} alt="Receipt photo" />
-                 : <p className="empty">No photo.</p>}
-        </div>
+      <div className={image ? "review" : "review no-photo"}>
+        {image && (
+          <div className="receipt-image">
+            <PrivateImage key={image} src={image} alt="Receipt photo" />
+          </div>
+        )}
 
         <section className="card">
           <div className="summary">
@@ -174,10 +175,12 @@ function ReceiptView({ receipt: r }: { receipt: Receipt }) {
             </div>
           )}
 
-          <details className="raw">
-            <summary>Raw Parser Output</summary>
-            <pre>{r.raw_text || "(nothing extracted)"}</pre>
-          </details>
+          {image && (
+            <details className="raw">
+              <summary>Raw Parser Output</summary>
+              <pre>{r.raw_text || "(nothing extracted)"}</pre>
+            </details>
+          )}
 
           <div className="confirm-bar">
             <button type="submit" form="receipt-form" className="btn primary large" style={{ width: "100%" }} disabled={saving}>

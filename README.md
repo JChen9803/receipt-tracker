@@ -1,6 +1,6 @@
 # Receipt Tracker
 
-Upload a photo of a receipt. The app extracts the merchant, date, total, and line items, guesses a category, lets you review and correct it, and shows spending analytics (by month, by category).
+Upload a photo of a receipt, or type one in by hand. From a photo, the app extracts the merchant, date, total, and line items, guesses a category, and lets you review and correct it. Either way, it shows spending analytics (by month, by category).
 
 ## Run it
 
@@ -71,7 +71,7 @@ upload -> parser (image -> structured data) -> categorizer -> SQLite -> review s
 
 | Piece | File | Notes |
 |---|---|---|
-| JSON API | `server/app.ts` | Express 5. `GET/POST /api/receipts` (`sort=highest` for the biggest first, `bills=hide` to leave out Housing and Utilities), `GET/PATCH/DELETE /api/receipts/:id`, `/api/summary?group=month|category|merchant|item` (`bills=hide` as above; month rows include a per-category split; merchant rows include their most common category; `item` is the line items on the most receipts, with first and latest price, days between purchases and usual merchant) |
+| JSON API | `server/app.ts` | Express 5. `GET/POST /api/receipts` (`sort=highest` for the biggest first, `bills=hide` to leave out Housing and Utilities), `POST /api/receipts/manual` (a receipt typed in by hand: merchant, date, total, optional category and items; saved as confirmed), `GET/PATCH/DELETE /api/receipts/:id`, `/api/summary?group=month|category|merchant|item` (`bills=hide` as above; month rows include a per-category split; merchant rows include their most common category; `item` is the line items on the most receipts, with first and latest price, days between purchases and usual merchant) |
 | Storage | `server/db.ts` | SQLite via `node:sqlite` |
 | Parsers | `server/parsers/` | `ollama` (local vision model, JSON schema output, default with OCR fallback), `ocr` (tesseract.js + regex) |
 | Ask (assistant) | `server/assistant.ts` | `POST /api/ask`. The local model turns a question into a plan (metric, grouping, dates, filters) as JSON; the server checks it and runs fixed, parameterized SQL. The model then words the answer, and any dollar amount that isn't in the results gets the answer replaced by a computed one |
@@ -79,7 +79,7 @@ upload -> parser (image -> structured data) -> categorizer -> SQLite -> review s
 | Frontend | `client/src/` | React + React Router + Chart.js. `api.ts` is the typed API client |
 | Shared types | `shared/types.ts` | `Receipt`, `SummaryRow`, `CATEGORIES`, used by both sides |
 
-**Human in the loop:** every upload lands as "needs review". When you change a category, the app remembers it for that merchant next time.
+**Human in the loop:** every upload lands as "needs review" (receipts typed in by hand are saved as confirmed). When you change a category, the app remembers it for that merchant next time.
 
 **Safety basics already in:** upload size cap, extension allowlist, random server-side filenames, duplicate detection by image hash, whitelisted SQL group-by.
 

@@ -22,7 +22,7 @@ function localDay(iso: string): Date {
   return new Date(y, m - 1, d);
 }
 
-function todayIso(): string {
+export function todayIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
