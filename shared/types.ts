@@ -55,6 +55,8 @@ export interface ReceiptQuery {
   status?: ReceiptStatus | null;
   category?: Category | null;
   limit?: number | null;
+  /** Newest first unless set. */
+  sort?: AskSort | null;
 }
 
 /** GET /api/status: what reads receipts right now. */
@@ -72,12 +74,21 @@ export interface ParserStatus {
   processor?: "GPU" | "CPU" | "CPU + GPU" | null;
 }
 
-export type SummaryGroup = "month" | "category" | "merchant";
+export type SummaryGroup = "month" | "category" | "merchant" | "item";
 
 export interface SummaryRow {
   label: string;
   total: number;
   count: number;
+  /** Merchant rows only: the category most of that merchant's receipts are in. */
+  category?: Category;
+  /** Item rows only: the price the first and the latest time it was bought. */
+  firstPrice?: number | null;
+  lastPrice?: number | null;
+  /** Item rows only: on average, how many days apart it's bought (null if bought on one day only). */
+  everyDays?: number | null;
+  /** Item rows only: the merchant it's bought from most often. */
+  merchant?: string | null;
   /** Month rows only: that month's spending per category, largest first. */
   parts?: { label: string; total: number }[];
 }

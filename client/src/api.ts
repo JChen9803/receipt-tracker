@@ -47,7 +47,8 @@ export const api = {
   changePassword: (p: PasswordChange) => postJson<void>("/api/auth/password", p),
   users: () => request<User[]>("/api/users"),
   addUser: (u: NewUser) => postJson<User>("/api/users", u),
-  listReceipts: (filters: ReceiptQuery = {}) => request<Receipt[]>(`/api/receipts${query({ ...filters })}`),
+  listReceipts: (filters: ReceiptQuery = {}, bills = true) =>
+    request<Receipt[]>(`/api/receipts${query({ ...filters, bills: bills ? null : "hide" })}`),
   status: () => request<ParserStatus>("/api/status"),
   counts: () => request<ReceiptCounts>("/api/receipts/count"),
   getReceipt: (id: number) => request<Receipt>(`/api/receipts/${id}`),

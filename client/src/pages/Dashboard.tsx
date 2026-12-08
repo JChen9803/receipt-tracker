@@ -167,7 +167,7 @@ export default function Dashboard() {
             </section>
             <section className="card">
               <div className="card-head"><h2>By Category</h2><span className="faint">{monthName(month, "short")}</span></div>
-              {data && <RankedBars rows={data.categories} limit={6} />}
+              {data && <RankedBars rows={data.categories} />}
             </section>
           </div>
 

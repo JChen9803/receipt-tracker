@@ -99,14 +99,14 @@ type ReceiptFields = Partial<Pick<Receipt, "merchant" | "date" | "total" | "curr
 const UPDATABLE = new Set(["merchant", "date", "total", "currency", "category", "status", "flags"]);
 
 // Whitelist: never interpolate user input into SQL.
-const GROUP_EXPRS: Record<SummaryGroup, string> = {
+const GROUP_EXPRS: Record<Exclude<SummaryGroup, "item">, string> = {
   month: "substr(date, 1, 7)",
   category: "category",
   merchant: "merchant",
 };
 
 export function isSummaryGroup(value: unknown): value is SummaryGroup {
-  return typeof value === "string" && Object.hasOwn(GROUP_EXPRS, value);
+  return value === "item" || (typeof value === "string" && Object.hasOwn(GROUP_EXPRS, value));
 }
 
 type Row = Record<string, SQLInputValue>;
@@ -411,15 +411,81 @@ export class UserReceipts {
       .run(this.userId, merchantKey, category);
   }
 
-  /** Spending per month (oldest first), category or merchant (largest first), for the charts.
-   * Receipts without a date or total are left out. */
+  /** Spending per month (oldest first), category or merchant (largest first), for the charts, or the items bought most
+   * often. Receipts without a date or total are left out. */
   summarize(group: SummaryGroup, start?: string | null, end?: string | null, { bills = true } = {}): SummaryRow[] {
     const filters: ReceiptFilters = { start, end, dated: true, exclude_categories: bills ? null : [...BILL_CATEGORIES] };
+    if (group === "item") return this.frequentItems(filters);
     const rows = this.spendBy(group, filters, group === "month" ? "oldest" : "highest")
       .map(({ label, total, count }) => ({ label, total, count }));
+    if (group === "merchant") {
+      const categories = this.merchantCategories(filters);
+      return rows.map((r) => ({ ...r, category: categories.get(r.label) ?? "Other" }));
+    }
     if (group !== "month") return rows;
     const parts = this.monthParts(filters);
     return rows.map((r) => ({ ...r, parts: parts.get(r.label) ?? [] }));
+  }
+
+  /** The line items on the most receipts (an item twice on one receipt counts once), with what they cost in all, their
+   * first and latest price, how many days apart they're usually bought, and the merchant most of them come from.
+   * Names are matched ignoring case and surrounding spaces. */
+  private frequentItems(filters: ReceiptFilters, limit = 10): SummaryRow[] {
+    const { where, args } = this.filterSql(filters);
+    const name = "trim(json_extract(item.value, '$.name'))";
+    // Oldest first, so the first price seen is the earliest and the last is the latest.
+    const sql = `SELECT receipts.id AS receipt, date, merchant, ${name} AS name, json_extract(item.value, '$.price') AS price
+                 FROM receipts, json_each(receipts.items) AS item
+                 WHERE total IS NOT NULL AND ${where} AND COALESCE(${name}, '') != ''
+                 ORDER BY date, receipts.id, item.key`;
+    interface Item {
+      label: string; total: number; receipts: Set<number>; dates: Set<string>; merchants: Map<string, number>;
+      firstPrice: number | null; lastPrice: number | null;
+    }
+    const items = new Map<string, Item>();
+    for (const r of this.db.prepare(sql).all(...args) as Row[]) {
+      const label = String(r.name);
+      const key = label.toLowerCase();
+      const price = typeof r.price === "number" ? r.price : null;
+      const item = items.get(key) ?? { label, total: 0, receipts: new Set(), dates: new Set(), merchants: new Map(), firstPrice: null, lastPrice: null };
+      if (label < item.label) item.label = label; // the same spelling whichever receipt comes first
+      item.total += price ?? 0;
+      if (price !== null) { item.firstPrice ??= price; item.lastPrice = price; }
+      if (!item.receipts.has(Number(r.receipt))) {
+        item.receipts.add(Number(r.receipt));
+        item.dates.add(String(r.date));
+        if (r.merchant) item.merchants.set(String(r.merchant), (item.merchants.get(String(r.merchant)) ?? 0) + 1);
+      }
+      items.set(key, item);
+    }
+    const day = 24 * 60 * 60 * 1000;
+    return [...items.values()]
+      .map((i) => {
+        const dates = [...i.dates].sort();
+        const span = (Date.parse(dates[dates.length - 1]) - Date.parse(dates[0])) / day;
+        const merchant = [...i.merchants].reduce<[string, number] | null>((top, m) => (!top || m[1] > top[1] ? m : top), null);
+        return {
+          label: i.label, total: Math.round(i.total * 100) / 100, count: i.receipts.size,
+          firstPrice: i.firstPrice, lastPrice: i.lastPrice,
+          everyDays: dates.length > 1 ? Math.round(span / (dates.length - 1)) : null,
+          merchant: merchant?.[0] ?? null,
+        };
+      })
+      .sort((a, b) => b.count - a.count || b.total - a.total || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))
+      .slice(0, limit);
+  }
+
+  /** The category most of each merchant's receipts are in (by count, then by spend), for the merchant icons. */
+  private merchantCategories(filters: ReceiptFilters): Map<string, Category> {
+    const { where, args } = this.filterSql(filters);
+    const sql = `SELECT merchant, category FROM receipts WHERE total IS NOT NULL AND ${where}
+                 GROUP BY merchant, category ORDER BY COUNT(*) ASC, SUM(total) ASC`;
+    // Ascending, so the most common category for a merchant is set last and wins.
+    const categories = new Map<string, Category>();
+    for (const r of this.db.prepare(sql).all(...args) as Row[]) {
+      categories.set(r.merchant === null ? "Unknown" : String(r.merchant), r.category as Category);
+    }
+    return categories;
   }
 
   /** Each month's spending per category (largest first), for the split monthly bars. */
