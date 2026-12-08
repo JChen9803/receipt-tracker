@@ -1,4 +1,4 @@
-import { IconCamera, IconChevronDown, IconClipboard, IconPencil, IconPhoto, IconPlus } from "@tabler/icons-react";
+import { IconCamera, IconChevronDown, IconClipboard, IconPencil, IconPhoto } from "@tabler/icons-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { PASTE_ZONE_ATTR, useApp } from "../appState.tsx";
@@ -74,7 +74,7 @@ function AddMenu() {
     <div className="menu-wrap" ref={wrap} onKeyDown={onKeyDown}>
       <button type="button" ref={button} className="btn primary" disabled={!!uploading}
               aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <IconPlus size={16} aria-hidden="true" />Add Receipt
+        Add Receipt
         <IconChevronDown size={14} aria-hidden="true" className={`menu-chevron${open ? " open" : ""}`} />
       </button>
       {open && (
