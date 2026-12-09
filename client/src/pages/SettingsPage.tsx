@@ -4,6 +4,7 @@ import { useApp } from "../appState.tsx";
 import { useAsync } from "../useAsync.ts";
 import { useAuth } from "../auth.tsx";
 import { AccountCard, UsersCard } from "../components/AccountSettings.tsx";
+import { ThemePicker } from "../theme.tsx";
 
 export default function SettingsPage() {
   const { status, refreshStatus, version } = useApp();
@@ -15,6 +16,11 @@ export default function SettingsPage() {
       <div className="page-head"><h1>Settings</h1></div>
       <div className="stack" style={{ maxWidth: 680 }}>
         <AccountCard />
+        <section className="card">
+          <div className="card-head"><h2>Appearance</h2></div>
+          <ThemePicker />
+          <p className="faint" style={{ marginTop: 12 }}>System follows your device's light or dark setting. Saved on this browser.</p>
+        </section>
         {user.type === "admin" && <UsersCard />}
         <section className="card">
           <div className="card-head">
