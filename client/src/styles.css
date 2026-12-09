@@ -9,8 +9,17 @@
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
   color-scheme: light;
 }
+/* Dark palette: follows the system unless Settings > Appearance picks Light or Dark (data-theme on <html>). */
+:root[data-theme="dark"] {
+  --bg: #111112; --surface: #19191b; --fill: #232326; --fill-hover: #2c2c30;
+  --text: #ececec; --text-2: #a3a3a8; --text-3: #6f6f75; --line: rgba(255, 255, 255, 0.08); --line-strong: rgba(255, 255, 255, 0.16);
+  --primary: #ececec; --on-primary: #111112; --accent: #6b9fff; --accent-bg: rgba(107, 159, 255, 0.14); --on-accent: #0b1730;
+  --warn: #f0c060; --warn-bg: #3a2e14; --warn-line: #6b5420;
+  --danger: #f08a7a; --danger-bg: #3a1d19; --success: #6fcf97; --success-bg: #17301f;
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #111112; --surface: #19191b; --fill: #232326; --fill-hover: #2c2c30;
     --text: #ececec; --text-2: #a3a3a8; --text-3: #6f6f75; --line: rgba(255, 255, 255, 0.08); --line-strong: rgba(255, 255, 255, 0.16);
     --primary: #ececec; --on-primary: #111112; --accent: #6b9fff; --accent-bg: rgba(107, 159, 255, 0.14); --on-accent: #0b1730;
@@ -717,3 +726,30 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .item-row .input-wrap { height: 36px; padding: 0 10px; }
 .item-row .price input { text-align: right; font-variant-numeric: tabular-nums; }
 .link-btn.add-item { justify-self: start; color: var(--accent); font-weight: 500; }
+
+/* ---------- appearance picker (Settings) ---------- */
+.theme-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.theme-option { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: var(--radius-lg);
+                border: 1px solid var(--line-strong); background: var(--surface); color: var(--text-2); cursor: pointer;
+                transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s; }
+.theme-option:hover { border-color: var(--text-3); color: var(--text); }
+.theme-option:active { transform: scale(0.97); }
+.theme-option.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: var(--text); }
+.theme-label { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500; }
+.theme-option.active .theme-label svg { color: var(--accent); }
+/* A tiny app: sidebar, header bar, one card. Fixed colors so each tile always shows its own look. */
+.theme-preview { --p-bg: #f7f7f5; --p-surface: #fff; --p-line: #e4e4e0; --p-text: #c9c9c3; --p-accent: #2f6fde;
+                 display: flex; height: 64px; border-radius: var(--radius); overflow: hidden; background: var(--p-bg);
+                 border: 1px solid var(--p-line); }
+.theme-preview.dark { --p-bg: #111112; --p-surface: #19191b; --p-line: #2c2c30; --p-text: #3a3a3f; --p-accent: #6b9fff; }
+.theme-preview.system { background: linear-gradient(135deg, #f7f7f5 50%, #111112 50%); }
+.tp-side { width: 26%; background: var(--p-surface); border-right: 1px solid var(--p-line);
+           background-image: linear-gradient(var(--p-accent), var(--p-accent)); background-size: 60% 4px;
+           background-position: 50% 10px; background-repeat: no-repeat; }
+.tp-main { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.tp-bar { height: 5px; width: 45%; border-radius: 3px; background: var(--p-text); }
+.tp-card { flex: 1; border-radius: 4px; background: var(--p-surface); border: 1px solid var(--p-line); }
+.theme-preview.system .tp-side { background-color: transparent; border-right-color: rgba(128, 128, 128, 0.25); }
+.theme-preview.system .tp-bar { background: #8a8a90; }
+.theme-preview.system .tp-card { background: rgba(128, 128, 128, 0.18); border-color: rgba(128, 128, 128, 0.3); }
+@media (prefers-reduced-motion: reduce) { .theme-option { transition: none; } }
